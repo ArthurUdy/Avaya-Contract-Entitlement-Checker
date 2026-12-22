@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Help · Avaya Contract &amp; Entitlement Checker</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="topbar-left">
+          <div class="avaya-brand" aria-label="Avaya">
+            <span class="avaya-wordmark">AVAYA</span>
+            <span class="brand-divider"></span>
+            <div class="brand-meta">
+              <div class="brand-title">Support · Contract &amp; Entitlement Checker</div>
+            </div>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <a class="btn btn-outline btn-sm" href="/">&#8592; Back to Checker</a>
+        </div>
+      </div>
+    </header>
+
+    <div class="hero-strip">
+      <div class="hero-inner">
+        <div class="hero-title">User Guide &amp; Reference</div>
+      </div>
+    </div>
+
+    <main class="container">
+      <!-- Quick Start -->
+      <section class="card">
+        <div class="section-head">
+          <h3>Quick Start (3 Steps)</h3>
+        </div>
+        <ol class="help-steps">
+          <li>
+            <strong>Sign In</strong> with your personal Avaya Global Handle and <code>report.avaya.com</code> password.
+            Credentials stay in server memory only for your session and are never stored or logged.
+          </li>
+          <li>
+            <strong>Choose a Lookup Mode</strong>: enter an <strong>SR Number</strong> (auto-loads product, service type, and delivery mode)
+            or switch to <strong>By Site FL</strong> to check any Sold-To FL directly without an SR.
+          </li>
+          <li>
+            <strong>Click Check Contract</strong>. Queries typically take 5–15 seconds while live pages are fetched from
+            <code>report.avaya.com</code>. Review the verdict, 6-step trace, and click <strong>Copy Summary (GCT)</strong> if needed.
+          </li>
+        </ol>
+      </section>
+
+      <!-- Query Panel Explained -->
+      <section class="card">
+        <div class="section-head">
+          <h3>Query Controls Explained</h3>
+        </div>
+        <div class="help-grid">
+          <div class="help-box">
+            <h4>By SR Number / By Site FL</h4>
+            <p>
+              <strong>By SR Number</strong> reads the SR from <code>casedetails.aspx</code> and fills in the customer's reported product, service, and delivery mode.<br/>
+              <strong>By Site FL</strong> checks contracts directly by Sold-To FL (6–12 digits) — useful when no SR exists yet or when investigating a Duplicate Site.
+            </p>
+          </div>
+          <div class="help-box">
+            <h4>Target Product (64 Fixed Options)</h4>
+            <p>
+              Defaults to the SR's product. Type any keyword or code (e.g. <code>CM</code>, <code>SM</code>, <code>MM717</code>, <code>MM711</code>, <code>TN</code>, <code>G450</code>, <code>AACC</code>, <code>AEP</code>, <code>WFO</code>, <code>CMS</code>, <code>IPO</code>)
+              to switch products when a customer opened the SR under the wrong product.
+            </p>
+          </div>
+          <div class="help-box">
+            <h4>Service Type &amp; Delivery Mode</h4>
+            <p>
+              Match the customer's actual request: Break/Fix, Parts Replacement, On-Site Support, Password Reset, Upgrades, or MAC/PS.
+              Changing Service Type or Delivery Mode on the <strong>same product</strong> recalculates instantly in the browser without re-querying Report.
+            </p>
+          </div>
+          <div class="help-box">
+            <h4>Site Covered Products &amp; History</h4>
+            <p>
+              <strong>Covered product pills</strong> show all Active / Grace-Period products detected at the site — click any pill to check it in one click.<br/>
+              <strong>Recent Checks</strong> keeps your last 10 checks in the current browser session for quick comparison (cleared on Sign Out).
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Verdicts Explained -->
+      <section class="card">
+        <div class="section-head">
+          <h3>Verdict Badges</h3>
+        </div>
+        <div class="help-verdicts">
+          <div class="help-verdict-row">
+            <span class="tag tag-active">COVERED</span>
+            <span>Active contract found covering the selected product, service type, and delivery mode.</span>
+          </div>
+          <div class="help-verdict-row">
+            <span class="tag tag-grace">GRACE PERIOD</span>
+            <span>Contract expired <strong>&le; 2 calendar months</strong> ago. Uniformly flagged as supportable under Grace Period across all service types — advise customer/CSM to renew.</span>
+          </div>
+          <div class="help-verdict-row">
+            <span class="tag tag-pending">VERIFY</span>
+            <span>Requires manual verification: e.g., active contract conflicts with <code>Billable=Y</code>, Pending contract (&lt; 30 days), Duplicate Site coverage found by 4-Point, site agreement without a bound Asset/SEID, or Report fetch timeout.</span>
+          </div>
+          <div class="help-verdict-row">
+            <span class="tag tag-expired">NOT COVERED</span>
+            <span>No valid/grace contract found, expired beyond 2 calendar months, service/delivery not included (e.g., Remote-only contract for Parts or On-Site), or out-of-scope MAC/PS request.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Results Page Explained -->
+      <section class="card">
+        <div class="section-head">
+          <h3>Result Sections Explained</h3>
+        </div>
+        <div class="help-grid">
+          <div class="help-box">
+            <h4>1. Verdict Banner &amp; Copy Summary</h4>
+            <p>
+              Shows the final decision, expiration date, SLA hours, and product checked.
+              Click <strong>Copy Summary (GCT)</strong> to copy a standardized English note with Agreement #, Contract/Line, SLA hours, and Report links ready for GCT or email.
+            </p>
+          </div>
+          <div class="help-box">
+            <h4>2. Four KPI Cards</h4>
+            <p>
+              <strong>Contract Status</strong> (plus site Active/Grace/Expired counts), <strong>Expiration / Grace</strong>,
+              <strong>Service Hours (SLA)</strong> (24x7 vs 8x5 &amp; local site-time check), and <strong>Asset Match</strong> level (Exact Asset, Site Asset, SITEWIDE, or None) with Co-Delivery partner status.
+            </p>
+          </div>
+          <div class="help-box">
+            <h4>3. Verification Path &amp; Reference Dropdowns</h4>
+            <p>
+              Visual 6-step deterministic trace shown for every lookup. Click any step node to jump to its details.
+              Every step links directly to the deepest <code>report.avaya.com</code> leaf pages (<code>assetdetails.aspx</code>, <code>flproductassets.aspx</code>, <code>4-Point</code>, etc.).
+              When a step has multiple pages, open the <strong>References (N) &#9662;</strong> or <strong>Asset Details (N) &#9662;</strong> dropdown on the right.
+            </p>
+          </div>
+          <div class="help-box">
+            <h4>4. Service Coverage Matrix</h4>
+            <p>
+              6-card overview showing whether Break/Fix, Parts Replacement, On-Site Support, Password Reset, Updates/Upgrades, and FAQ/MAC/PS are Active, Grace Period, Pending, or Not Covered for the selected product.
+            </p>
+          </div>
+          <div class="help-box">
+            <h4>5. Billable=Y Diagnostics / Risk Alerts</h4>
+            <p>
+              When an SR is flagged <code>Billable=Y</code>, evaluates whether the flag is likely a false positive (wrong/missing asset, CIS/APS agreement, Duplicate Site) or genuine.
+              When not flagged <code>Billable=Y</code>, displays only relevant risk alerts (EOMS/EOSS lifecycle, Credit Risk, Co-Delivery cert, or Grace Period).
+            </p>
+          </div>
+          <div class="help-box">
+            <h4>6. Detailed Evidence Tabs</h4>
+            <p>
+              <strong>Agreements</strong>: matched rows from <code>flentitlements.aspx</code> (filter Active &amp; Grace vs All).<br/>
+              <strong>Assets &amp; Entitlements</strong>: inspected assets, lifecycle dates (EOMS/EOSS from <code>assetdetails.aspx</code>), and full entitlement rows.<br/>
+              <strong>4-Point &amp; Audit Trail</strong>: 4-Point validation steps, parent SR billing audit history, and Special Handling Notes.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Rules & Security FAQ -->
+      <section class="card">
+        <div class="section-head">
+          <h3>Policy &amp; Security Notes</h3>
+        </div>
+        <ul class="bullet-list">
+          <li><strong>Strictly Read-Only</strong>: Backend only sends <code>GET</code> requests to allowlisted <code>https://report.avaya.com</code> pages. It never edits SRs, Override flags, billing flags, or work logs.</li>
+          <li><strong>Session Privacy</strong>: Your handle and password exist only in server RAM while signed in, never on disk or in logs, and are wiped on <strong>Sign Out</strong> or after <strong>30 minutes</strong> of inactivity.</li>
+          <li><strong>EOMS / EOSS Data Source</strong>: Lifecycle warnings come directly from the native fields inside each asset's <code>assetdetails.aspx</code> (<code>tDetails</code> table).</li>
+          <li><strong>NO ASSETS NOT SITEWIDE</strong>: Agreements marked <code>NO ASSETS NOT SITEWIDE</code> are flagged as unlinked and are not treated as valid asset coverage.</li>
+          <li><strong>System Record Disclaimer</strong>: Data reflects Siebel/Report entitlement records and does not replace reviewing signed legal contracts when disputes arise.</li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>AVAYA Internal Support · Contract &amp; Entitlement Checker</span>
+        <span>Read-Only · Zero AI Runtime</span>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

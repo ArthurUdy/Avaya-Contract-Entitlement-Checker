@@ -1,0 +1,88 @@
+{
+  "version": "1.1",
+  "description": "Business policy rules for Avaya contract entitlement evaluation. Adjust grace period, pending window, or agreement capability mappings here.",
+  "grace_period_calendar_months": 2,
+  "grace_period_applies_to_all_services": true,
+  "pending_start_window_days": 30,
+  "max_candidate_assets_to_inspect": 4,
+  "session_idle_ttl_seconds": 1800,
+  "report_timeout_seconds": 60,
+  "report_max_concurrency": 3,
+  "agreement_capability_rules": [
+    {
+      "pattern": "IPO\\s+RTS\\s+APR",
+      "capabilities": ["break_fix", "parts_replacement", "password_reset", "faq_consultation", "updates_patches", "upgrades", "alarm_health"],
+      "tier_label": "IP Office RTS + Advanced Parts Replacement (APR)"
+    },
+    {
+      "pattern": "SA\\s+PREFERRED\\+UA|SA\\s+SW\\s+PREFERRED\\+UA",
+      "capabilities": ["break_fix", "password_reset", "faq_consultation", "updates_patches", "upgrades", "alarm_health"],
+      "tier_label": "Support Advantage Preferred + Upgrade Advantage (Remote)"
+    },
+    {
+      "pattern": "SUP\\s+ADVANTAGE\\s+PREFERRED|SA\\s+PREF",
+      "capabilities": ["break_fix", "password_reset", "faq_consultation", "updates_patches", "alarm_health"],
+      "tier_label": "Support Advantage Preferred (Remote)"
+    },
+    {
+      "pattern": "SUP\\s+ADVANTAGE\\s+ESSENTIAL|SA\\s+ESS\\b|IPO\\s+RTS",
+      "capabilities": ["break_fix", "password_reset", "faq_consultation", "updates_patches", "alarm_health"],
+      "tier_label": "Support Advantage Essential / RTS (Remote)"
+    },
+    {
+      "pattern": "SUP\\s+ADVANTAGE\\s+ON-?SITE|SA\\s+ON-?SITE",
+      "capabilities": ["break_fix", "password_reset", "faq_consultation", "parts_replacement", "onsite_support", "alarm_health"],
+      "tier_label": "Support Advantage On-Site (Onsite + Parts + Remote)"
+    },
+    {
+      "pattern": "FULL\\s+COVERAGE.*UPGRADE",
+      "capabilities": ["break_fix", "password_reset", "faq_consultation", "parts_replacement", "onsite_support", "updates_patches", "upgrades", "alarm_health"],
+      "tier_label": "Full Coverage + Upgrades (Onsite + Parts + Remote + Upgrades)"
+    },
+    {
+      "pattern": "FULL\\s+COVERAGE",
+      "capabilities": ["break_fix", "password_reset", "faq_consultation", "parts_replacement", "onsite_support", "alarm_health"],
+      "tier_label": "Full Coverage (Onsite + Parts + Remote)"
+    },
+    {
+      "pattern": "PARTS\\s+RPL\\s+4\\s*HR|SA\\s+PARTS\\s+24X7X4",
+      "capabilities": ["break_fix", "parts_replacement", "password_reset", "faq_consultation", "alarm_health"],
+      "tier_label": "Support Advantage Parts Replacement 4-Hr"
+    },
+    {
+      "pattern": "SUP\\s+ADV(?:ANTAGE)?\\s+PART(?:S)?\\s+RPL|SA\\s+PARTS",
+      "capabilities": ["break_fix", "parts_replacement", "password_reset", "faq_consultation", "alarm_health"],
+      "tier_label": "Support Advantage Parts Replacement (NBD)"
+    },
+    {
+      "pattern": "WARRANTY",
+      "capabilities": ["parts_replacement"],
+      "tier_label": "Standard Hardware Warranty (Parts)"
+    },
+    {
+      "pattern": "SUP\\s+ADVANTAGE\\s+UPGRADE\\s+OPT|UPG\\s+ADV",
+      "capabilities": ["upgrades", "updates_patches"],
+      "tier_label": "Upgrade Advantage Option (Upgrades/Updates only)"
+    },
+    {
+      "pattern": "SOFTWARE\\s+SUPPORT\\s+PLUS\\s+UPGRADES",
+      "capabilities": ["break_fix", "password_reset", "faq_consultation", "updates_patches", "upgrades"],
+      "tier_label": "Software Support Plus Upgrades"
+    },
+    {
+      "pattern": "SA\\s+EOL|REMOTE\\s+ONLY\\s+SUPPORT|USAGE\\s+BASED\\s+REMOTE\\s+SUPPORT|SOFTWARE\\s+SUPPORT",
+      "capabilities": ["break_fix", "password_reset", "faq_consultation", "updates_patches"],
+      "tier_label": "Remote / Software Support"
+    },
+    {
+      "pattern": "CIS\\s+CUST\\s+APPL|APS\\s+CUST\\s+APPL|PROF\\s*SVCS",
+      "capabilities": ["custom_app_ps", "break_fix", "faq_consultation", "provisioning_mac"],
+      "tier_label": "APS / CIS Custom Application Support"
+    },
+    {
+      "pattern": "SPACES\\s+SUBSCRIPTION|SUBSCRIPTION|\\bSUBS\\b|CLOUD\\s+SUPPORT|AXP\\s+SUB",
+      "capabilities": ["break_fix", "faq_consultation", "updates_patches"],
+      "tier_label": "Cloud / Subscription Support"
+    }
+  ]
+}

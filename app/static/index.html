@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Avaya Support · Contract &amp; Entitlement Checker</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Avaya.com / Support.avaya.com White Navigation Header -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="topbar-left">
+          <div class="avaya-brand" aria-label="Avaya">
+            <span class="avaya-wordmark">AVAYA</span>
+            <span class="brand-divider"></span>
+            <div class="brand-meta">
+              <div class="brand-title">Support · Contract &amp; Entitlement Checker</div>
+            </div>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <a class="btn btn-outline btn-sm" href="/help" target="_blank" rel="noopener">Help</a>
+          <div class="user-controls" id="userBar" hidden>
+            <span class="user-pill" id="userHandleBadge"></span>
+            <button class="btn btn-outline btn-sm" id="logoutBtn" type="button">Sign Out</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Support Portal Hero Strip -->
+    <div class="hero-strip">
+      <div class="hero-inner">
+        <div class="hero-title">Contract, Asset &amp; Entitlement Verification</div>
+      </div>
+    </div>
+
+    <!-- Login View -->
+    <main class="container" id="loginView">
+      <section class="card login-card">
+        <div class="login-header">
+          <div class="eyebrow">AVAYA GLOBAL HANDLE SIGN IN</div>
+          <h1>Sign In</h1>
+        </div>
+
+        <form id="loginForm" autocomplete="off">
+          <div class="field">
+            <label for="usernameInput">Global Handle</label>
+            <input id="usernameInput" name="username" type="text" required autofocus />
+          </div>
+          <div class="field">
+            <label for="passwordInput">Password</label>
+            <input id="passwordInput" name="password" type="password" required />
+          </div>
+          <div class="alert alert-danger" id="loginError" hidden></div>
+          <button class="btn btn-primary btn-pill btn-block" id="loginSubmitBtn" type="submit">
+            Sign In
+          </button>
+        </form>
+
+        <div class="security-note">
+          <strong>Security &amp; Read-Only Policy</strong>
+          <ul>
+            <li>Credentials stay in server RAM only — never stored or logged; auto-cleared on logout or 30m idle.</li>
+            <li>Strict read-only <code>GET</code> to <code>https://report.avaya.com</code> — never edits SRs or billing.</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <!-- Main Workbench View -->
+    <main class="container" id="workbenchView" hidden>
+      <!-- Query Panel -->
+      <section class="card query-card">
+        <div class="query-top-bar">
+          <div class="segmented" role="tablist" aria-label="Lookup mode">
+            <button class="seg-btn active" id="modeSrBtn" data-mode="sr" type="button">By SR Number</button>
+            <button class="seg-btn" id="modeSiteBtn" data-mode="site" type="button">By Site FL</button>
+          </div>
+          <span class="policy-pill">Grace Period: &le; 2 calendar months (all services)</span>
+        </div>
+
+        <!-- Step 1: SR or Site FL Input -->
+        <div class="query-step-row">
+          <div class="sr-input-group" id="srInputGroup">
+            <label for="srInput">1. SR Number</label>
+            <div class="input-with-btn">
+              <input id="srInput" type="text" placeholder="e.g. 1-12345678901" />
+              <button class="btn btn-secondary" id="loadSrBtn" type="button">Load SR</button>
+            </div>
+          </div>
+
+          <div class="sr-input-group" id="siteInputGroup" hidden>
+            <label for="siteFlInput">1. Site FL / Sold-To (6–12 digits)</label>
+            <div class="input-with-btn">
+              <input id="siteFlInput" type="text" placeholder="e.g. 0001234567" />
+              <button class="btn btn-secondary" id="loadSiteBtn" type="button">Load Site</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SR / Site Summary Strip -->
+        <div class="sr-strip" id="srStrip" hidden>
+          <div class="sr-strip-grid" id="srStripGrid"></div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Fixed Dropdowns -->
+        <div class="controls-grid">
+          <div class="field">
+            <label>
+              2. Target Product
+              <span class="default-tag" id="productDefaultTag" hidden>SR Default</span>
+            </label>
+            <div class="combo" id="productCombo">
+              <button class="combo-trigger" id="productTrigger" type="button" aria-haspopup="listbox">
+                <span id="productTriggerLabel">Load SR or select product</span>
+                <span class="caret">&#9662;</span>
+              </button>
+              <div class="combo-panel" id="productPanel" hidden>
+                <input class="combo-search" id="productSearch" type="text" placeholder="Filter: CM, SM, MM717, MM711, TN, G450, AACC, AEP, WFO, CMS, SBC, IPO..." />
+                <div class="combo-list" id="productList" role="listbox"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="serviceTypeSelect">
+              3. Service Type
+              <span class="default-tag" id="serviceDefaultTag" hidden>SR Default</span>
+            </label>
+            <select id="serviceTypeSelect"></select>
+            <div class="field-help" id="serviceTypeHelp"></div>
+          </div>
+
+          <div class="field">
+            <label for="deliveryModeSelect">
+              4. Delivery Mode
+              <span class="default-tag" id="modeDefaultTag" hidden>SR Default</span>
+            </label>
+            <select id="deliveryModeSelect"></select>
+            <div class="field-help">Changing Service or Mode on the same product recalculates instantly.</div>
+          </div>
+        </div>
+
+        <!-- Covered Products Quick Pills -->
+        <div class="site-products-bar" id="siteProductsBar" hidden>
+          <div class="site-products-label">Covered / grace-period products at this site (click to check):</div>
+          <div class="site-products-chips" id="siteProductsChips"></div>
+        </div>
+
+        <div class="action-bar">
+          <button class="btn btn-primary btn-pill btn-lg" id="checkBtn" type="button">
+            Check Contract
+          </button>
+          <button class="btn btn-outline" id="resetDefaultsBtn" type="button" hidden>
+            Reset Defaults
+          </button>
+          <span class="loading-indicator" id="loadingIndicator" hidden>
+            <span class="spinner" aria-hidden="true"></span>
+            <span id="loadingText">Checking...</span>
+          </span>
+          <span class="instant-badge" id="instantRecalcBadge" hidden>&#9889; Instant recalc</span>
+          <span class="status-text" id="queryStatusText"></span>
+        </div>
+
+        <div class="alert alert-danger" id="queryError" hidden></div>
+      </section>
+
+      <!-- Session Query History -->
+      <section class="history-bar" id="historyBar" hidden>
+        <div class="history-head">
+          <span class="history-title">Recent Checks (this session):</span>
+          <button class="link-btn" id="clearHistoryBtn" type="button">Clear</button>
+        </div>
+        <div class="history-chips" id="historyChips"></div>
+      </section>
+
+      <!-- Results Area -->
+      <section id="resultArea" hidden>
+        <!-- Verdict Banner -->
+        <div class="verdict-banner" id="verdictBanner">
+          <div class="verdict-main">
+            <div class="verdict-badge" id="verdictBadge"></div>
+            <div class="verdict-body">
+              <h2 id="verdictTitle"></h2>
+              <p id="verdictSummary"></p>
+              <div class="verdict-meta" id="verdictMeta"></div>
+            </div>
+          </div>
+          <div class="verdict-actions">
+            <button class="btn btn-copy btn-sm" id="copySummaryBtn" type="button">Copy Summary (GCT)</button>
+          </div>
+        </div>
+
+        <!-- 4 KPI Cards -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Contract Status</div>
+            <div class="kpi-value" id="kpiStatus">—</div>
+            <div class="kpi-sub" id="kpiSiteStats"></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Expiration / Grace</div>
+            <div class="kpi-value" id="kpiExpiration">—</div>
+            <div class="kpi-sub" id="kpiGraceNote"></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Service Hours (SLA)</div>
+            <div class="kpi-value" id="kpiHours">—</div>
+            <div class="kpi-sub" id="kpiHoursNote"></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Asset Match</div>
+            <div class="kpi-value" id="kpiAssetMatch">—</div>
+            <div class="kpi-sub" id="kpiCoDelivery"></div>
+          </div>
+        </div>
+
+        <!-- Visual Query Path & Step-by-Step Trace -->
+        <section class="card">
+          <div class="section-head">
+            <h3>Verification Path &amp; Conclusion</h3>
+            <span class="muted">Click any node to jump; open leaf Report pages via links or dropdown.</span>
+          </div>
+          <div class="flow-track" id="flowTrack"></div>
+          <ol class="steps-timeline" id="checkStepsList"></ol>
+        </section>
+
+        <!-- 6-Card Capability Matrix -->
+        <section class="card">
+          <div class="section-head">
+            <h3>Service Coverage Matrix</h3>
+            <span class="muted">Break/Fix, Parts, On-Site, Password Reset, Upgrades &amp; MAC for selected product.</span>
+          </div>
+          <div class="matrix-grid" id="scopeMatrixGrid"></div>
+        </section>
+
+        <!-- Diagnostics / Risk Alerts Card -->
+        <section class="card diag-card" id="diagCard" hidden>
+          <div class="section-head">
+            <h3 id="diagTitle">Risk Alerts</h3>
+            <span class="tag" id="diagTrustBadge"></span>
+          </div>
+          <p class="diag-summary" id="diagSummary"></p>
+          <div class="diag-list" id="diagCausesList"></div>
+          <div id="diagQuickJump" style="margin-top:10px;" hidden>
+            <button class="btn btn-outline btn-sm" id="jumpSiteModeBtn" type="button">
+              &#8599; Switch to Site FL Mode
+            </button>
+          </div>
+        </section>
+
+        <!-- Key Findings & Risk Notes -->
+        <div class="two-col">
+          <section class="card">
+            <h3>Findings &amp; Next Actions</h3>
+            <ul class="bullet-list" id="reasonsList"></ul>
+            <h4 class="subhead" id="nextActionsHeading" hidden>Recommended Actions</h4>
+            <ul class="bullet-list action-list" id="nextActionsList"></ul>
+          </section>
+          <section class="card">
+            <h3>Warnings &amp; Notes</h3>
+            <ul class="bullet-list warn-list" id="warningsList"></ul>
+            <div id="coDeliveryBox" class="info-box" hidden></div>
+          </section>
+        </div>
+
+        <!-- Detailed Tables -->
+        <section class="card">
+          <div class="tabs">
+            <button class="tab active" data-tab="agreements" type="button">
+              Agreements (<span id="tabAgreeCount">0</span>)
+            </button>
+            <button class="tab" data-tab="assets" type="button">
+              Assets &amp; Entitlements (<span id="tabAssetCount">0</span>)
+            </button>
+            <button class="tab" data-tab="validation" type="button">
+              4-Point &amp; Audit Trail
+            </button>
+          </div>
+
+          <div class="tab-panel active" id="tab-agreements">
+            <div class="filter-bar">
+              <button class="chip active" data-filter="relevant" type="button">Active &amp; Grace Only</button>
+              <button class="chip" data-filter="all" type="button">All Matched</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Status</th>
+                    <th>Agreement #</th>
+                    <th>Contract / Line</th>
+                    <th>Agreement Name</th>
+                    <th>Term</th>
+                    <th>Hours</th>
+                    <th>Type</th>
+                    <th>Co-Del / Partner</th>
+                    <th>Service Material Desc</th>
+                  </tr>
+                </thead>
+                <tbody id="agreementsTbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="tab-panel" id="tab-assets">
+            <div id="assetsContainer"></div>
+          </div>
+
+          <div class="tab-panel" id="tab-validation">
+            <div id="validationContainer"></div>
+          </div>
+        </section>
+
+        <!-- Direct Evidence Links -->
+        <section class="card evidence-card">
+          <div class="section-head">
+            <h3>Report Evidence Links</h3>
+            <span class="muted">System entitlement records on report.avaya.com (not legal contract text).</span>
+          </div>
+          <div class="link-chips" id="evidenceLinks"></div>
+        </section>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>AVAYA Internal Support · Contract &amp; Entitlement Checker</span>
+        <span>Deterministic Engine · Read-Only · Zero AI Runtime</span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

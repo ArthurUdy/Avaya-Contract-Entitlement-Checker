@@ -1,0 +1,163 @@
+{
+  "version": "1.1",
+  "description": "Fixed dropdown catalog of Avaya Support Service Types and Delivery Modes.",
+  "service_types": [
+    {
+      "id": "break_fix",
+      "label": "Break/Fix (Fault Management / Troubleshooting)",
+      "category": "Core Maintenance",
+      "description": "System troubleshooting, fault isolation, and recovery.",
+      "default_delivery_mode": "remote",
+      "required_capabilities": ["break_fix"],
+      "sr_types": ["Break/Fix", "Product Defect"],
+      "sr_actions": ["Fault Management", "Break/Fix", "Remote Helpline Support", "Direct Backbone Support", "Remediation", "System Restart Support"],
+      "asset_entitlement_names": ["Fault Management", "Remote Helpline Support", "Break/Fix", "System Restart Support", "Direct Backbone Support"]
+    },
+    {
+      "id": "parts_replacement",
+      "label": "Parts / Hardware Replacement (RMA / NBD / 4-Hr)",
+      "category": "Hardware & Field",
+      "description": "Defective hardware, board, gateway, server, or phone replacement.",
+      "default_delivery_mode": "parts",
+      "required_capabilities": ["parts_replacement"],
+      "sr_types": ["Parts", "Provisioning Parts"],
+      "sr_actions": ["Parts/Media Replacement", "Parts", "Return & Replace", "Return & Repair", "Warranty Advanced Replacement", "PDOA Advanced Replacement", "Managed Spares", "DOA", "Field Pick Up", "Parts Investigation", "RMA Damaged Shipment", "RMA Wrong Part", "RMA Overship", "RMA Undership", "Distributor Return for Credit"],
+      "asset_entitlement_names": ["Parts/Media Replacement", "Parts", "Return & Replace", "Return & Repair", "Warranty Advanced Replacement", "Managed Spares"]
+    },
+    {
+      "id": "onsite_support",
+      "label": "On-Site Support (Field Dispatch)",
+      "category": "Hardware & Field",
+      "description": "On-site technician dispatch for troubleshooting or hardware repair.",
+      "default_delivery_mode": "onsite",
+      "required_capabilities": ["onsite_support"],
+      "sr_types": [],
+      "sr_actions": ["On-Site Support", "Tech On-Site", "Preventative Mtce Onsite", "Dedicated Technician", "M/A/C/D Activities-Onsite"],
+      "asset_entitlement_names": ["On-Site Support", "Tech On-Site", "Preventative Mtce Onsite", "Dedicated Technician"]
+    },
+    {
+      "id": "password_reset",
+      "label": "Password Reset / Change",
+      "category": "Core Maintenance",
+      "description": "Admin or maintenance password reset (e.g., EASG / root / cust).",
+      "default_delivery_mode": "remote",
+      "required_capabilities": ["password_reset"],
+      "sr_types": [],
+      "sr_actions": ["Password Resets", "Password Change"],
+      "asset_entitlement_names": ["Password Resets", "Password Change"]
+    },
+    {
+      "id": "faq_consultation",
+      "label": "Consultation / FAQ (General Questions)",
+      "category": "Software & Advisory",
+      "description": "Product usage, documentation guidance, and general Q&A.",
+      "default_delivery_mode": "remote",
+      "required_capabilities": ["faq_consultation"],
+      "sr_types": ["Consultation"],
+      "sr_actions": ["FAQ/General Questions", "Consultation", "Technical Consulting", "Product Info/Doc Support"],
+      "asset_entitlement_names": ["FAQ/General Questions", "Remote Helpline Support", "Consultation"]
+    },
+    {
+      "id": "updates_patches",
+      "label": "Patches / Firmware / Updates",
+      "category": "Software & Advisory",
+      "description": "Security patches, service packs, PCN/PSN, minor updates, or firmware.",
+      "default_delivery_mode": "remote",
+      "required_capabilities": ["updates_patches"],
+      "sr_types": ["System Updates"],
+      "sr_actions": ["Access to Patches", "Patch Push", "Updates", "System Updates", "Service Pack", "Firmware", "Product Updates - PCN/PSN"],
+      "asset_entitlement_names": ["Access to Patches", "Patch Push", "Updates", "Product Updates - PCN/PSN"]
+    },
+    {
+      "id": "upgrades",
+      "label": "Major Release Upgrades (Upgrade Advantage)",
+      "category": "Software & Advisory",
+      "description": "Major software version upgrade entitlement (+UA / Upgrade Option).",
+      "default_delivery_mode": "remote",
+      "required_capabilities": ["upgrades"],
+      "sr_types": [],
+      "sr_actions": ["Upgrades", "Software Release Management"],
+      "asset_entitlement_names": ["Upgrades", "Software Release Management"]
+    },
+    {
+      "id": "system_health_alarm",
+      "label": "Alarming / System Health Checks",
+      "category": "Core Maintenance",
+      "description": "SAL alarming, offboard notifications, and health checks.",
+      "default_delivery_mode": "remote",
+      "required_capabilities": ["alarm_health"],
+      "sr_types": ["Proactive Support"],
+      "sr_actions": ["Alarming", "Alarm Management", "Offboard Alarm Notification", "System Health Checks", "Alarm Origination Testing", "SAL-Connectivity/Alarm Testing"],
+      "asset_entitlement_names": ["Alarming", "Offboard Alarm Notification", "System Health Checks"]
+    },
+    {
+      "id": "provisioning_mac",
+      "label": "Provisioning / MAC (Admin & Config Changes)",
+      "category": "Typically Billable / Special Contract",
+      "description": "Adds, moves, changes, or routine admin (outside standard Break/Fix).",
+      "default_delivery_mode": "remote",
+      "required_capabilities": ["provisioning_mac"],
+      "typically_out_of_scope_on_standard_maint": true,
+      "sr_types": ["Provisioning (MAC)"],
+      "sr_actions": ["Provisioning (MAC)", "Simple Admin/Programming", "Config Mgmt MACD Simple", "Config Mgmt MACD Complex", "Out of Scope - MAC", "Change Management"],
+      "asset_entitlement_names": ["Provisioning (MAC)", "Simple Admin/Programming", "Config Mgmt MACD Simple", "Config Mgmt MACD Complex"]
+    },
+    {
+      "id": "installation_impl",
+      "label": "Installation / Implementation / Site Move",
+      "category": "Typically Billable / Special Contract",
+      "description": "New deployment, migration, or integration (requires APS / PS contract).",
+      "default_delivery_mode": "remote",
+      "required_capabilities": ["installation_impl"],
+      "typically_out_of_scope_on_standard_maint": true,
+      "sr_types": ["Installation", "Registration"],
+      "sr_actions": ["Installation", "New Installation Support", "Implementation Support", "Integration Support", "Equip/Site Move Contract", "APS Day 1 Support", "On-boarding & Registration", "Registration"],
+      "asset_entitlement_names": ["Installation", "Implementation Support", "APS Day 1 Support"]
+    },
+    {
+      "id": "custom_app_ps",
+      "label": "Custom App / Professional Services (APS / CIS)",
+      "category": "Typically Billable / Special Contract",
+      "description": "Custom application support or professional services packages.",
+      "default_delivery_mode": "remote",
+      "required_capabilities": ["custom_app_ps"],
+      "sr_types": [],
+      "sr_actions": ["Professional Services", "Professional Service", "Custom Solutions", "Technical Consulting"],
+      "asset_entitlement_names": ["Professional Services", "Custom Application Support"]
+    },
+    {
+      "id": "out_of_scope",
+      "label": "Out of Scope (T&M / Billable)",
+      "category": "Typically Billable / Special Contract",
+      "description": "Explicitly out of standard maintenance scope (design, 3rd-party, T&M).",
+      "default_delivery_mode": "remote",
+      "required_capabilities": ["custom_app_ps"],
+      "typically_out_of_scope_on_standard_maint": true,
+      "sr_types": [],
+      "sr_actions": ["Out of Scope"],
+      "asset_entitlement_names": []
+    }
+  ],
+  "delivery_modes": [
+    {
+      "id": "remote",
+      "label": "Remote Only",
+      "extra_capabilities": []
+    },
+    {
+      "id": "parts",
+      "label": "Parts Replacement",
+      "extra_capabilities": ["parts_replacement"]
+    },
+    {
+      "id": "onsite",
+      "label": "On-Site Dispatch",
+      "extra_capabilities": ["onsite_support"]
+    },
+    {
+      "id": "onsite_and_parts",
+      "label": "On-Site + Parts",
+      "extra_capabilities": ["onsite_support", "parts_replacement"]
+    }
+  ]
+}
