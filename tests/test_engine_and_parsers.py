@@ -874,6 +874,16 @@ class TestUsageAnalyticsStore(unittest.TestCase):
             self.assertIn("Billable Flag", csv_text.splitlines()[0])
             self.assertIn("'=EVIL_FORMULA()", csv_text)
 
+            # Excluding admin handle filters out admin from summary, by_user, logs, and CSV
+            no_admin = store.get_dashboard(days=30, exclude_handles={"ENG1"})
+            self.assertEqual(no_admin["summary"]["total_checks"], 1)
+            self.assertEqual(no_admin["summary"]["unique_users"], 1)
+            self.assertEqual([u["handle"] for u in no_admin["by_user"]], ["ENG2"])
+            self.assertEqual([r["sr_number"] for r in no_admin["recent_checks"]], ["1-10000000002"])
+            csv_no_admin = store.export_csv(days=30, exclude_handles={"ENG1"})
+            self.assertNotIn("ENG1", csv_no_admin)
+            self.assertIn("ENG2", csv_no_admin)
+
 
 class TestEnglishOnlyUIAndRuntime(unittest.TestCase):
     def test_zero_chinese_characters_in_app_and_config(self) -> None:

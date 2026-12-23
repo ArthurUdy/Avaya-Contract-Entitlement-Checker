@@ -137,6 +137,7 @@ class UsageStore:
         handle: str = "",
         search: str = "",
         billable: str = "",
+        exclude_handles: set[str] | None = None,
         checks_only: bool = False,
     ) -> tuple[str, list[Any]]:
         clauses: list[str] = []
@@ -153,6 +154,11 @@ class UsageStore:
         if handle and handle.strip():
             clauses.append("handle = ?")
             params.append(handle.strip().upper())
+        excl = sorted({h.strip().upper() for h in (exclude_handles or set()) if h and h.strip()})
+        if excl:
+            placeholders = ", ".join("?" for _ in excl)
+            clauses.append(f"handle NOT IN ({placeholders})")
+            params.extend(excl)
         bill_u = (billable or "").strip().upper()
         if bill_u in ("Y", "N"):
             clauses.append("billable_flag = ?")
@@ -173,6 +179,7 @@ class UsageStore:
         handle: str = "",
         search: str = "",
         billable: str = "",
+        exclude_handles: set[str] | None = None,
         limit: int = 200,
         offset: int = 0,
         active_sessions: int = 0,
@@ -180,9 +187,17 @@ class UsageStore:
         limit = max(1, min(int(limit or 200), 1000))
         offset = max(0, int(offset or 0))
 
-        all_where, all_params = self._build_where(days=days, handle=handle, search=search, billable=billable, checks_only=False)
-        chk_where, chk_params = self._build_where(days=days, handle=handle, search=search, billable=billable, checks_only=True)
-        win_where, win_params = self._build_where(days=days, checks_only=False)
+        all_where, all_params = self._build_where(
+            days=days, handle=handle, search=search, billable=billable,
+            exclude_handles=exclude_handles, checks_only=False,
+        )
+        chk_where, chk_params = self._build_where(
+            days=days, handle=handle, search=search, billable=billable,
+            exclude_handles=exclude_handles, checks_only=True,
+        )
+        win_where, win_params = self._build_where(
+            days=days, exclude_handles=exclude_handles, checks_only=False,
+        )
 
         with self._connect() as conn:
             summary_row = conn.execute(
@@ -305,8 +320,19 @@ class UsageStore:
             "total_matching_logs": total_checks,
         }
 
-    def export_csv(self, *, days: int = 30, handle: str = "", search: str = "", billable: str = "") -> str:
-        chk_where, chk_params = self._build_where(days=days, handle=handle, search=search, billable=billable, checks_only=True)
+    def export_csv(
+        self,
+        *,
+        days: int = 30,
+        handle: str = "",
+        search: str = "",
+        billable: str = "",
+        exclude_handles: set[str] | None = None,
+    ) -> str:
+        chk_where, chk_params = self._build_where(
+            days=days, handle=handle, search=search, billable=billable,
+            exclude_handles=exclude_handles, checks_only=True,
+        )
         with self._connect() as conn:
             rows = conn.execute(
                 f"""

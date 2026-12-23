@@ -349,6 +349,7 @@ def build_router(
         handle: str = Query(default="", max_length=64),
         search: str = Query(default="", max_length=128),
         billable: str = Query(default="", max_length=8),
+        exclude_admins: bool = Query(default=False),
         limit: int = Query(default=200, ge=1, le=1000),
         offset: int = Query(default=0, ge=0),
         avaya_cc_sid: str | None = Cookie(default=None),
@@ -361,6 +362,7 @@ def build_router(
             handle=handle,
             search=search,
             billable=billable,
+            exclude_handles=admins if exclude_admins else None,
             limit=limit,
             offset=offset,
             active_sessions=sessions.active_count(),
@@ -372,12 +374,19 @@ def build_router(
         handle: str = Query(default="", max_length=64),
         search: str = Query(default="", max_length=128),
         billable: str = Query(default="", max_length=8),
+        exclude_admins: bool = Query(default=False),
         avaya_cc_sid: str | None = Cookie(default=None),
     ) -> Response:
         require_admin(avaya_cc_sid)
         if usage_store is None:
             raise HTTPException(status_code=503, detail="Usage analytics store is not enabled.")
-        csv_body = usage_store.export_csv(days=days, handle=handle, search=search, billable=billable)
+        csv_body = usage_store.export_csv(
+            days=days,
+            handle=handle,
+            search=search,
+            billable=billable,
+            exclude_handles=admins if exclude_admins else None,
+        )
         return PlainTextResponse(
             content=csv_body,
             media_type="text/csv; charset=utf-8",

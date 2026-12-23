@@ -5,6 +5,8 @@
     handle: "",
     billable: "",
     search: "",
+    excludeAdmins: false,
+    adminHandle: "",
     offset: 0,
     totalLogs: 0,
   };
@@ -63,11 +65,21 @@
     if (state.handle) qs.set("handle", state.handle);
     if (state.billable) qs.set("billable", state.billable);
     if (state.search) qs.set("search", state.search);
+    if (state.excludeAdmins) qs.set("exclude_admins", "true");
     if (includePaging) {
       qs.set("limit", String(PAGE_SIZE));
       qs.set("offset", String(state.offset));
     }
     return qs.toString();
+  }
+
+  function updateExcludeAdminBtn() {
+    const btn = $("excludeAdminsBtn");
+    if (!btn) return;
+    const tag = state.adminHandle ? ` (${state.adminHandle})` : "";
+    btn.classList.toggle("active", state.excludeAdmins);
+    btn.setAttribute("aria-pressed", state.excludeAdmins ? "true" : "false");
+    btn.textContent = state.excludeAdmins ? `✓ Admin Excluded${tag}` : `Exclude Admin${tag}`;
   }
 
   function updateExportLink() {
@@ -266,6 +278,16 @@
     });
   });
 
+  $("excludeAdminsBtn").addEventListener("click", () => {
+    state.excludeAdmins = !state.excludeAdmins;
+    if (state.excludeAdmins && state.handle && state.adminHandle && state.handle.toUpperCase() === state.adminHandle.toUpperCase()) {
+      state.handle = "";
+    }
+    state.offset = 0;
+    updateExcludeAdminBtn();
+    loadUsage();
+  });
+
   $("userFilterSelect").addEventListener("change", () => {
     state.handle = $("userFilterSelect").value;
     state.offset = 0;
@@ -319,6 +341,8 @@
       }
       const handle = (me.handle || "").trim();
       const fullName = (me.display_name || "").trim();
+      state.adminHandle = handle.toUpperCase();
+      updateExcludeAdminBtn();
       $("adminUserBadge").textContent =
         fullName && fullName.toUpperCase() !== handle.toUpperCase()
           ? `${fullName} (${handle})`

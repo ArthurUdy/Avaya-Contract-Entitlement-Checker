@@ -708,3 +708,12 @@ a.btn { text-decoration: none; }
   color: var(--avaya-red-hover) !important;
 }
 .admin-case-link:hover { text-decoration: underline; }
+.admin-toggle-btn.active {
+  background: var(--charcoal);
+  border-color: var(--charcoal);
+  color: #ffffff;
+}
+.admin-toggle-btn.active:hover {
+  background: var(--charcoal-2);
+  border-color: var(--charcoal-2);
+}
