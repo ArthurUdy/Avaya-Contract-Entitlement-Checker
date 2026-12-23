@@ -198,12 +198,25 @@
       logsTbody.innerHTML = logs
         .map((r) => {
           const isSr = r.lookup_type === "sr" && r.sr_number;
-          const targetHtml = isSr
-            ? `<a href="https://report.avaya.com/siebelreports/casedetails.aspx?case_id=${encodeURIComponent(r.sr_number)}" target="_blank" rel="noopener">${esc(r.sr_number)}</a>` +
-              (r.site_fl ? `<div class="muted">FL ${esc(r.site_fl)}</div>` : "")
-            : r.site_fl
-            ? `<a href="https://report.avaya.com/siebelreports/fldrill.aspx?site_id=${encodeURIComponent(r.site_fl)}" target="_blank" rel="noopener">FL ${esc(r.site_fl)}</a>`
-            : "—";
+          let targetHtml = "—";
+          if (isSr) {
+            const checkQs = new URLSearchParams({ sr: r.sr_number, autocheck: "1" });
+            if (r.product_id) checkQs.set("product", r.product_id);
+            if (r.delivery_mode) checkQs.set("mode", r.delivery_mode);
+            const reportSrUrl = `https://report.avaya.com/siebelreports/casedetails.aspx?case_id=${encodeURIComponent(r.sr_number)}`;
+            const flPart = r.site_fl ? `FL ${esc(r.site_fl)} · ` : "";
+            targetHtml =
+              `<a class="admin-case-link" href="/?${esc(checkQs.toString())}" target="_blank" rel="noopener" title="Open in new tab and run Check Contract">${esc(r.sr_number)}</a>` +
+              `<div class="muted">${flPart}<a href="${esc(reportSrUrl)}" target="_blank" rel="noopener" title="Open raw SR on report.avaya.com">&#8599; Report</a></div>`;
+          } else if (r.site_fl) {
+            const siteQs = new URLSearchParams({ fl: r.site_fl, autocheck: "1" });
+            if (r.product_id) siteQs.set("product", r.product_id);
+            if (r.delivery_mode) siteQs.set("mode", r.delivery_mode);
+            const reportFlUrl = `https://report.avaya.com/siebelreports/fldrill.aspx?site_id=${encodeURIComponent(r.site_fl)}`;
+            targetHtml =
+              `<a class="admin-case-link" href="/?${esc(siteQs.toString())}" target="_blank" rel="noopener" title="Open Site FL in new tab and run Check Contract">FL ${esc(r.site_fl)}</a>` +
+              `<div class="muted"><a href="${esc(reportFlUrl)}" target="_blank" rel="noopener" title="Open raw Site on report.avaya.com">&#8599; Report</a></div>`;
+          }
           const typeLabel = r.action === "check_site" ? "Site FL" : "SR";
           const durSec = r.duration_ms ? `${(r.duration_ms / 1000).toFixed(1)}s` : "—";
           const userHtml = r.display_name

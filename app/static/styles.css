@@ -702,3 +702,9 @@ a.btn { text-decoration: none; }
   min-height: 4px;
 }
 .trend-day { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.admin-case-link {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 800;
+  color: var(--avaya-red-hover) !important;
+}
+.admin-case-link:hover { text-decoration: underline; }

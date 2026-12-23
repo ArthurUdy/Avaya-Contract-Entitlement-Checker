@@ -1235,6 +1235,7 @@
       });
       $("passwordInput").value = "";
       await loadCatalogsAndShow(user);
+      await maybeRunUrlLookup();
     } catch (err) {
       $("loginError").textContent = err.message;
       $("loginError").hidden = false;
@@ -1367,7 +1368,7 @@
     }
   }
 
-  async function handleCheck() {
+  async function handleCheck(override = null) {
     $("queryError").hidden = true;
     $("instantRecalcBadge").hidden = true;
 
@@ -1378,7 +1379,8 @@
         $("queryError").hidden = false;
         return;
       }
-      if (!state.selectedProductId || state.selectedProductId === "sr_default") {
+      const chosenProductId = override?.productId || state.selectedProductId;
+      if (!chosenProductId || chosenProductId === "sr_default") {
         $("queryError").textContent = "Select a target product or click a site covered product pill.";
         $("queryError").hidden = false;
         return;
@@ -1391,9 +1393,9 @@
           method: "POST",
           body: JSON.stringify({
             site_fl: fl,
-            product_id: state.selectedProductId,
+            product_id: chosenProductId,
             service_type_id: $("serviceTypeSelect").value || null,
-            delivery_mode: $("deliveryModeSelect").value || null,
+            delivery_mode: override?.deliveryMode || $("deliveryModeSelect").value || null,
           }),
         });
         renderResult(res);
@@ -1424,9 +1426,9 @@
     const sameSr = state.currentSr && state.currentSr.sr_number.toUpperCase() === srNum.toUpperCase();
     const payload = {
       sr_number: srNum,
-      product_id: sameSr ? state.selectedProductId || null : null,
+      product_id: override?.productId || (sameSr ? state.selectedProductId || null : null),
       service_type_id: sameSr ? $("serviceTypeSelect").value || null : null,
-      delivery_mode: sameSr ? $("deliveryModeSelect").value || null : null,
+      delivery_mode: override?.deliveryMode || (sameSr ? $("deliveryModeSelect").value || null : null),
     };
 
     try {
@@ -1450,7 +1452,7 @@
 
   $("loadSrBtn").addEventListener("click", handleLoadSr);
   $("loadSiteBtn").addEventListener("click", handleLoadSite);
-  $("checkBtn").addEventListener("click", handleCheck);
+  $("checkBtn").addEventListener("click", () => handleCheck());
   $("srInput").addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); handleCheck(); }
   });
@@ -1471,11 +1473,63 @@
     });
   });
 
+  async function maybeRunUrlLookup() {
+    const params = new URLSearchParams(window.location.search);
+    const autoSr = (params.get("sr") || "").trim();
+    const autoFl = (params.get("fl") || "").trim();
+    if (!autoSr && !autoFl) return;
+
+    const rawProd = (params.get("product") || "").trim();
+    const rawMode = (params.get("mode") || "").trim();
+    const autoCheck = params.get("autocheck") === "1";
+
+    const validProd =
+      rawProd &&
+      (rawProd === "sr_default" || (state.catalogs?.products || []).some((p) => p.id === rawProd))
+        ? rawProd
+        : "";
+    const validMode =
+      rawMode && (state.catalogs?.delivery_modes || []).some((m) => m.id === rawMode)
+        ? rawMode
+        : "";
+
+    window.history.replaceState({}, "", "/");
+
+    if (autoSr) {
+      setLookupMode("sr");
+      $("srInput").value = autoSr;
+      if (validProd) selectProduct(validProd);
+      if (validMode) $("deliveryModeSelect").value = validMode;
+      if (autoCheck) {
+        await handleCheck({
+          productId: validProd && validProd !== "sr_default" ? validProd : null,
+          deliveryMode: validMode || null,
+        });
+      } else {
+        await handleLoadSr();
+      }
+      return;
+    }
+
+    if (autoFl) {
+      setLookupMode("site");
+      $("siteFlInput").value = autoFl;
+      if (validProd && validProd !== "sr_default") selectProduct(validProd);
+      if (validMode) $("deliveryModeSelect").value = validMode;
+      if (autoCheck && validProd && validProd !== "sr_default") {
+        await handleCheck({ productId: validProd, deliveryMode: validMode || null });
+      } else {
+        await handleLoadSite();
+      }
+    }
+  }
+
   (async function init() {
     try {
       const me = await apiFetch("/api/me");
       if (me.authenticated) {
         await loadCatalogsAndShow(me);
+        await maybeRunUrlLookup();
       } else {
         showLoginView();
       }
