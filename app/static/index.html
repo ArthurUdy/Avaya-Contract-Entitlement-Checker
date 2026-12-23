@@ -171,15 +171,6 @@
         <div class="alert alert-danger" id="queryError" hidden></div>
       </section>
 
-      <!-- Session Query History -->
-      <section class="history-bar" id="historyBar" hidden>
-        <div class="history-head">
-          <span class="history-title">Recent Checks (this session):</span>
-          <button class="link-btn" id="clearHistoryBtn" type="button">Clear</button>
-        </div>
-        <div class="history-chips" id="historyChips"></div>
-      </section>
-
       <!-- Results Area -->
       <section id="resultArea" hidden>
         <!-- Verdict Banner -->
@@ -224,20 +215,36 @@
         <!-- Visual Query Path & Step-by-Step Trace -->
         <section class="card">
           <div class="section-head">
-            <h3>Verification Path &amp; Conclusion</h3>
-            <span class="muted">Click any node to jump; open leaf Report pages via links or dropdown.</span>
+            <div class="section-head-left">
+              <h3>Verification Path &amp; Conclusion</h3>
+              <span class="muted">Click any step node or toggle details below.</span>
+            </div>
+            <button class="collapse-toggle" id="stepsToggleBtn" type="button" aria-expanded="false">
+              <span id="stepsToggleLabel">Show Step Details (6)</span>
+              <span class="collapse-caret" aria-hidden="true">&#9662;</span>
+            </button>
           </div>
           <div class="flow-track" id="flowTrack"></div>
-          <ol class="steps-timeline" id="checkStepsList"></ol>
+          <div class="collapsible-body" id="stepsCollapseBody" hidden>
+            <ol class="steps-timeline" id="checkStepsList"></ol>
+          </div>
         </section>
 
         <!-- 6-Card Capability Matrix -->
         <section class="card">
-          <div class="section-head">
-            <h3>Service Coverage Matrix</h3>
-            <span class="muted">Break/Fix, Parts, On-Site, Password Reset, Upgrades &amp; MAC for selected product.</span>
+          <div class="section-head collapsible-head" id="matrixHeader">
+            <div class="section-head-left">
+              <h3>Service Coverage Matrix</h3>
+              <span class="muted">Break/Fix, Parts, On-Site, Password Reset, Upgrades &amp; MAC for selected product.</span>
+            </div>
+            <button class="collapse-toggle" id="matrixToggleBtn" type="button" aria-expanded="false">
+              <span id="matrixToggleLabel">Show Matrix</span>
+              <span class="collapse-caret" aria-hidden="true">&#9662;</span>
+            </button>
           </div>
-          <div class="matrix-grid" id="scopeMatrixGrid"></div>
+          <div class="collapsible-body" id="matrixCollapseBody" hidden>
+            <div class="matrix-grid" id="scopeMatrixGrid"></div>
+          </div>
         </section>
 
         <!-- Diagnostics / Risk Alerts Card -->
@@ -273,18 +280,22 @@
         <!-- Detailed Tables -->
         <section class="card">
           <div class="tabs">
-            <button class="tab active" data-tab="agreements" type="button">
-              Agreements (<span id="tabAgreeCount">0</span>)
-            </button>
-            <button class="tab" data-tab="assets" type="button">
+            <button class="tab active" data-tab="assets" type="button">
               Assets &amp; Entitlements (<span id="tabAssetCount">0</span>)
+            </button>
+            <button class="tab" data-tab="agreements" type="button">
+              Agreements (<span id="tabAgreeCount">0</span>)
             </button>
             <button class="tab" data-tab="validation" type="button">
               4-Point &amp; Audit Trail
             </button>
           </div>
 
-          <div class="tab-panel active" id="tab-agreements">
+          <div class="tab-panel active" id="tab-assets">
+            <div id="assetsContainer"></div>
+          </div>
+
+          <div class="tab-panel" id="tab-agreements">
             <div class="filter-bar">
               <button class="chip active" data-filter="relevant" type="button">Active &amp; Grace Only</button>
               <button class="chip" data-filter="all" type="button">All Matched</button>
@@ -309,10 +320,6 @@
             </div>
           </div>
 
-          <div class="tab-panel" id="tab-assets">
-            <div id="assetsContainer"></div>
-          </div>
-
           <div class="tab-panel" id="tab-validation">
             <div id="validationContainer"></div>
           </div>
@@ -320,11 +327,19 @@
 
         <!-- Direct Evidence Links -->
         <section class="card evidence-card">
-          <div class="section-head">
-            <h3>Report Evidence Links</h3>
-            <span class="muted">System entitlement records on report.avaya.com (not legal contract text).</span>
+          <div class="section-head collapsible-head" id="evidenceHeader">
+            <div class="section-head-left">
+              <h3>Report Evidence Links (<span id="evidenceCount">0</span>)</h3>
+              <span class="muted">System entitlement records on report.avaya.com (not legal contract text).</span>
+            </div>
+            <button class="collapse-toggle" id="evidenceToggleBtn" type="button" aria-expanded="false">
+              <span id="evidenceToggleLabel">Show Links</span>
+              <span class="collapse-caret" aria-hidden="true">&#9662;</span>
+            </button>
           </div>
-          <div class="link-chips" id="evidenceLinks"></div>
+          <div class="collapsible-body" id="evidenceCollapseBody" hidden>
+            <ul class="evidence-list" id="evidenceLinks"></ul>
+          </div>
         </section>
       </section>
     </main>

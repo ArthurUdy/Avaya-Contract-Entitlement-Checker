@@ -505,6 +505,78 @@ class TestOrchestratorScenarios(unittest.TestCase):
         self.assertTrue(any("assetdetails.aspx?asset=1-SM-101" in u for u in s6_urls))
         self.assertTrue(any("assetdetails.aspx?asset=1-SM-102" in u for u in s6_urls))
 
+    def test_no_asset_sr_with_billable_y_explicitly_states_no_asset_and_exposes_recommended_assets(self) -> None:
+        sr_html = """
+        <span id="lSRNumber1">1-45000000001</span>
+        <span id="lSiteName">Acme Corp</span>
+        <a href="/siebelreports/flentitlements.aspx?fl=0003334445">Agreements</a>
+        <span id="lProduct">AVAYA AURA SESSION MANAGER</span>
+        <span id="lOpSkill">Session Manager</span>
+        <span id="lType">Break/Fix</span>
+        <span id="lSubType">Fault Management</span>
+        <span id="lBillable">Y</span>
+        <span id="lOverride">N</span>
+        <span id="lCoDelivery">N</span>
+        <span id="lReportedByHasCert">Not Applicable</span>
+        """
+        flassets_html = """
+        <table>
+          <tr><th>Product LOB</th><th>Product Group</th><th>Product Family</th><th>Assets</th><th>Qty</th></tr>
+          <tr><td>UC</td><td>Aura</td><td>Session Manager</td><td><a href="flproductassets.aspx?fl=0003334445&amp;prod_lob=UC&amp;prod_group=Aura&amp;prod_fam=Session%20Manager">3</a></td><td>3</td></tr>
+        </table>
+        """
+        flprod_html = """
+        <table>
+          <tr><th>Asset Num</th><th>Product</th><th>Product ID</th><th>SE Code</th><th>SE ID</th><th>Asset Entitled</th><th>Site Entitled</th></tr>
+          <tr><td><a href="assetdetails.aspx?asset=1-SM-201">1-SM-201</a></td><td>AVAYA AURA SESSION MANAGER R10</td><td>100</td><td>SM</td><td></td><td>Y</td><td>Y</td></tr>
+          <tr><td><a href="assetdetails.aspx?asset=1-SM-202">1-SM-202</a></td><td>AVAYA AURA SESSION MANAGER R10</td><td>100</td><td>SM</td><td></td><td>Y</td><td>Y</td></tr>
+          <tr><td><a href="assetdetails.aspx?asset=1-SM-203">1-SM-203</a></td><td>AVAYA AURA SESSION MANAGER R10</td><td>100</td><td>SM</td><td></td><td>N</td><td>N</td></tr>
+        </table>
+        """
+        asset_html_tpl = """
+        <table id="tDetails">
+          <tr><td>Asset Number</td><td>{aid}</td><td>Product Desc</td><td>AVAYA AURA SESSION MANAGER R10</td></tr>
+          <tr><td>Operational Skill</td><td>Session Manager</td></tr>
+        </table>
+        <table id="tEntitlements">
+          <tr><th>Entlmnt Name</th><th>Agrmnt Name</th><th>Start Date</th><th>End Date</th><th>Status</th><th>Service Hrs</th><th>Type</th><th>Metrics</th></tr>
+          <tr><td>Fault Management</td><td>SA PREFERRED+UA</td><td>1/1/2026 12:00:00 AM</td><td>12/31/2027 11:59:59 PM</td><td>Active</td><td>24x7</td><td>Remote Support</td><td>N</td></tr>
+        </table>
+        """
+        unentitled_tpl = """
+        <table id="tDetails">
+          <tr><td>Asset Number</td><td>1-SM-203</td><td>Product Desc</td><td>AVAYA AURA SESSION MANAGER R10</td></tr>
+          <tr><td>Operational Skill</td><td>Session Manager</td></tr>
+        </table>
+        <table id="tEntitlements"></table>
+        """
+        mock_client = MagicMock(spec=ReportClient)
+
+        def fake_get(url: str, **kwargs):
+            if "casedetails.aspx" in url:
+                return FetchResponse(url, url, 200, sr_html)
+            if "flassets.aspx" in url:
+                return FetchResponse(url, url, 200, flassets_html)
+            if "flproductassets.aspx" in url:
+                return FetchResponse(url, url, 200, flprod_html)
+            if "asset=1-SM-201" in url:
+                return FetchResponse(url, url, 200, asset_html_tpl.format(aid="1-SM-201"))
+            if "asset=1-SM-202" in url:
+                return FetchResponse(url, url, 200, asset_html_tpl.format(aid="1-SM-202"))
+            if "asset=1-SM-203" in url:
+                return FetchResponse(url, url, 200, unentitled_tpl)
+            return FetchResponse(url, url, 200, "<html></html>")
+
+        mock_client.get.side_effect = fake_get
+        res = self.orch.check_contract(mock_client, "1-45000000001", reference_date=date(2026, 12, 22))
+        self.assertEqual(res.verdict, "conditional")
+        self.assertEqual(res.can_support, "VERIFY")
+        self.assertIn("No Asset on SR", res.verdict_title)
+        self.assertIn("no Asset", res.verdict_summary)
+        rec_nums = [a["asset_num"] for a in res.recommended_assets]
+        self.assertEqual(rec_nums, ["1-SM-201", "1-SM-202"])
+        self.assertTrue(any("No Asset on SR" in c["title"] for c in res.billable_diagnosis["causes"]))
+
     def test_alternate_product_never_contaminates_with_unrelated_cm_assets_or_generic_agreements(self) -> None:
         """Regression test for alternate-product isolation:
         - Converged Voice bucket has active CM DL360G7 servers (entitled=Y)

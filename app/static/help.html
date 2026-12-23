@@ -82,10 +82,9 @@
             </p>
           </div>
           <div class="help-box">
-            <h4>Site Covered Products &amp; History</h4>
+            <h4>Site Covered Products</h4>
             <p>
-              <strong>Covered product pills</strong> show all Active / Grace-Period products detected at the site — click any pill to check it in one click.<br/>
-              <strong>Recent Checks</strong> keeps your last 10 checks in the current browser session for quick comparison (cleared on Sign Out).
+              <strong>Covered product pills</strong> show all Active / Grace-Period products detected at the site — click any pill to switch and check that product in one click.
             </p>
           </div>
         </div>
@@ -107,7 +106,7 @@
           </div>
           <div class="help-verdict-row">
             <span class="tag tag-pending">VERIFY</span>
-            <span>Requires manual verification: e.g., active contract conflicts with <code>Billable=Y</code>, Pending contract (&lt; 30 days), Duplicate Site coverage found by 4-Point, site agreement without a bound Asset/SEID, or Report fetch timeout.</span>
+            <span>Requires manual verification: e.g., <strong>No Asset on SR</strong> (auto-triggers <code>Billable=Y</code> — matching Asset # appears in Step 6 for one-click copy), active contract conflicting with <code>Billable=Y</code>, Pending contract (&lt; 30 days), Duplicate Site coverage, site agreement without a bound Asset/SEID, or fetch timeout.</span>
           </div>
           <div class="help-verdict-row">
             <span class="tag tag-expired">NOT COVERED</span>
@@ -137,32 +136,32 @@
             </p>
           </div>
           <div class="help-box">
-            <h4>3. Verification Path &amp; Reference Dropdowns</h4>
+            <h4>3. Verification Path &amp; Quick Asset Copy</h4>
             <p>
-              Visual 6-step deterministic trace shown for every lookup. Click any step node to jump to its details.
-              Every step links directly to the deepest <code>report.avaya.com</code> leaf pages (<code>assetdetails.aspx</code>, <code>flproductassets.aspx</code>, <code>4-Point</code>, etc.).
-              When a step has multiple pages, open the <strong>References (N) &#9662;</strong> or <strong>Asset Details (N) &#9662;</strong> dropdown on the right.
+              Horizontal 6-step deterministic flow shown for every lookup. The vertical 1–6 step details start collapsed — click any step box or <strong>Show Step Details</strong> to expand and open leaf <code>report.avaya.com</code> links.
+              When an SR has no Asset filled in and matching target-product asset(s) exist on site, <strong>Step 6 (Final Verdict)</strong> displays the Asset # (or a dropdown if multiple) with a one-click <strong>Copy</strong> button.
             </p>
           </div>
           <div class="help-box">
             <h4>4. Service Coverage Matrix</h4>
             <p>
-              6-card overview showing whether Break/Fix, Parts Replacement, On-Site Support, Password Reset, Updates/Upgrades, and FAQ/MAC/PS are Active, Grace Period, Pending, or Not Covered for the selected product.
+              Collapsed by default — click <strong>Show Matrix</strong> to expand the 6-card overview for Break/Fix, Parts Replacement, On-Site Support, Password Reset, Updates/Upgrades, and FAQ/MAC/PS.
             </p>
           </div>
           <div class="help-box">
             <h4>5. Billable=Y Diagnostics / Risk Alerts</h4>
             <p>
-              When an SR is flagged <code>Billable=Y</code>, evaluates whether the flag is likely a false positive (wrong/missing asset, CIS/APS agreement, Duplicate Site) or genuine.
+              When an SR is flagged <code>Billable=Y</code>, evaluates whether the flag is likely a false positive (No Asset on SR, wrong/unentitled asset, CIS/APS agreement, Duplicate Site) or genuine.
               When not flagged <code>Billable=Y</code>, displays only relevant risk alerts (EOMS/EOSS lifecycle, Credit Risk, Co-Delivery cert, or Grace Period).
             </p>
           </div>
           <div class="help-box">
-            <h4>6. Detailed Evidence Tabs</h4>
+            <h4>6. Detailed Evidence Tabs &amp; Report Links</h4>
             <p>
-              <strong>Agreements</strong>: matched rows from <code>flentitlements.aspx</code> (filter Active &amp; Grace vs All).<br/>
-              <strong>Assets &amp; Entitlements</strong>: inspected assets, lifecycle dates (EOMS/EOSS from <code>assetdetails.aspx</code>), and full entitlement rows.<br/>
-              <strong>4-Point &amp; Audit Trail</strong>: 4-Point validation steps, parent SR billing audit history, and Special Handling Notes.
+              <strong>Assets &amp; Entitlements</strong> (default leftmost tab): inspected assets, EOMS/EOSS dates, and entitlement rows.<br/>
+              <strong>Agreements</strong>: matched rows from <code>flentitlements.aspx</code>.<br/>
+              <strong>4-Point &amp; Audit Trail</strong>: 4-Point validation, audit trail, and Special Handling Notes.<br/>
+              <strong>Report Evidence Links</strong>: compact hyperlink list collapsed by default at the bottom.
             </p>
           </div>
         </div>

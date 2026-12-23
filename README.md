@@ -24,11 +24,14 @@ Built for Avaya technical support teams to replace slow, error-prone manual look
   - **Multi-Contract & SLA Evaluation**: Separately tracks Break/Fix, Parts Replacement, On-Site Support, Password Reset, Updates/Upgrades, and FAQ/MAC/PS (including mixed `24x7` remote + `8x5` onsite/parts contracts and Middle East `Sun–Thu` hours).
   - **Cross-Product Isolation**: Enforces pure product-identity matching (`asset_product_match_score > 0`) and `(Agree Name, End Date)` + cross-product exclusion so sibling products in shared families (e.g., CM vs. Session Manager vs. MM717 in `Converged Voice`) never contaminate each other.
   - **Billable=Y & Risk Triage**: Identifies false-positive `Billable=Y` flags (missing/wrong asset, 4-Point alternate assets, CIS/APS agreements, Duplicate Sites), `NO ASSETS NOT SITEWIDE` traps, Co-Delivery partner/contact certification clues, Credit Risk holds, and native **EOMS/EOSS lifecycle warnings** parsed directly from `assetdetails.aspx`.
-- **Visual 6-Step Verification Trace & Leaf Reference Dropdowns**:
-  - Always renders a 6-step interactive flowchart and concise trace regardless of verdict (`COVERED`, `GRACE PERIOD`, `VERIFY`, `NOT COVERED`).
-  - Step links jump straight to the **deepest leaf pages** (`assetdetails.aspx`, `flproductassets.aspx`, `assetagree.aspx`, `4-Point` step details, `Audit Trail`, `Co-Delivery`), automatically collapsing multiple links into clean dropdown menus.
-  - Whenever coverage is found or suspected, Step 6 attaches direct **`Asset Details`** link(s).
-  - Includes one-click **Copy Summary (GCT)**, current-session **Recent Checks** history, live loading spinner with elapsed timer, and a built-in **`/help`** user guide.
+- **Visual 6-Step Verification Trace & Quick Asset Copy**:
+  - Renders a horizontal 6-step flowchart for every lookup (`COVERED`, `GRACE PERIOD`, `VERIFY`, `NOT COVERED`), with the detailed vertical 1–6 trace collapsed by default (expands via toggle button or by clicking any step box).
+  - When an SR has **No Asset** filled in (which commonly auto-triggers `Billable=Y`), `VERIFY` explicitly flags **No Asset on SR**, and Box **6. Final Verdict** displays the matching target-product Asset # (or a multi-asset dropdown) with a one-click **Copy** button.
+  - Step links jump straight to the **deepest leaf pages** (`assetdetails.aspx`, `flproductassets.aspx`, `assetagree.aspx`, `4-Point` step details, `Audit Trail`, `Co-Delivery`), automatically collapsing multiple links into dropdown menus.
+- **Streamlined Layout**:
+  - **Assets & Entitlements** tab placed leftmost and open by default (before **Agreements** and **4-Point & Audit Trail**).
+  - **Service Coverage Matrix** and compact small-font **Report Evidence Links** list both start collapsed and expand on demand.
+  - Includes one-click **Copy Summary (GCT)**, live loading spinner with elapsed timer, and a built-in **`/help`** user guide.
 
 ---
 

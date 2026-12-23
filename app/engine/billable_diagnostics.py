@@ -84,8 +84,9 @@ def diagnose_billable_and_coverage(
         )
 
     alt_assets_4pt = four_point.get("alternate_asset_ids", []) if four_point else []
+    sr_missing_asset = not (sr.asset_number or "").strip()
     if is_billable and not is_alternate_product and verdict != "not_covered" and (
-        (not sr.asset_number or not sr.agreement_number)
+        (sr_missing_asset or not sr.agreement_number)
         and (
             asset_match_level in ("exact_asset", "alternate_asset")
             or (fp_steps.get("2") == "Y" and fp_steps.get("4") == "Y")
@@ -93,11 +94,26 @@ def diagnose_billable_and_coverage(
         )
     ):
         alt_hint = f" (4-Point asset: {', '.join(alt_assets_4pt)})" if alt_assets_4pt else ""
+        if sr_missing_asset:
+            add_cause(
+                "false_positive_wrong_or_missing_asset",
+                "false_positive",
+                "No Asset on SR (auto-triggers Billable=Y)",
+                f"SR has no Asset filled in, while active coverage exists on this site for the target product{alt_hint}. Copy the matching Asset # from Step 6 and do not quote billing based on Billable=Y alone.",
+            )
+        else:
+            add_cause(
+                "false_positive_wrong_or_missing_asset",
+                "false_positive",
+                "Likely false positive: unentitled or wrong SR asset",
+                f"Active coverage exists on this site for the same product{alt_hint}. Do not quote billing based on Billable=Y alone.",
+            )
+    elif is_billable and sr_missing_asset and not is_alternate_product:
         add_cause(
-            "false_positive_wrong_or_missing_asset",
-            "false_positive",
-            "Likely false positive: missing or unentitled SR asset",
-            f"Active coverage exists on this site for the same product{alt_hint}. Do not quote billing based on Billable=Y alone.",
+            "sr_no_asset_filled",
+            "verify",
+            "No Asset on SR (may auto-trigger Billable=Y)",
+            "SR has no Asset filled in, which often causes Siebel to auto-flag Billable=Y. Verify site assets or select the customer's actual Target Product.",
         )
 
     agree_u = f"{sr.agreement_name} {sr.agreement_code}".upper()

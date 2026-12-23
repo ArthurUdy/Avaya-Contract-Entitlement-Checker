@@ -1,7 +1,4 @@
 (() => {
-  const HISTORY_KEY = "avaya_cc_session_history_v2";
-  const MAX_HISTORY = 10;
-
   const CAP_LABELS = {
     break_fix: "Break/Fix",
     parts_replacement: "Parts Replacement",
@@ -42,8 +39,6 @@
     lastResult: null,
     baseResult: null,
     agreementFilter: "relevant",
-    history: [],
-    activeHistoryId: null,
     loadingTimer: null,
     loadingStartedAt: 0,
   };
@@ -120,8 +115,6 @@
       fullName && fullName.toUpperCase() !== handle.toUpperCase()
         ? `${fullName} (${handle})`
         : handle;
-    loadHistoryFromSession();
-    renderHistoryBar();
   }
 
   // ---- Mode Switch (SR vs Site FL) ----
@@ -416,7 +409,7 @@
 
     if (svcId === base.selected_service_type_id && modeId === base.selected_delivery_mode) {
       $("instantRecalcBadge").hidden = true;
-      renderResult(base, { fromLocal: false, recordHistory: false });
+      renderResult(base, { fromLocal: false });
       return true;
     }
 
@@ -464,6 +457,7 @@
     const allActiveOrGrace = states.length > 0 && states.every((s) => s === "active" || s === "grace_period");
     const anyPending = states.some((s) => s === "pending_soon");
     const billableConflict = base.query_mode === "default_sr_product" && (base.sr?.billable || "").toUpperCase() === "Y";
+    const srMissingAsset = base.lookup_type === "sr" && !(base.sr?.asset_number || "").trim();
     const prodLabel = base.selected_product_label;
 
     let verdict, canSupport, verdictTitle, verdictSummary, contractStatus;
@@ -471,12 +465,21 @@
       contractStatus = "Active";
       if (billableConflict) {
         verdict = "conditional"; canSupport = "VERIFY";
-        verdictTitle = "Contract Active — Verify Billable=Y Flag";
-        verdictSummary = `Active ${bestHours} coverage for ${prodLabel} (expires ${expDate}), but SR is flagged Billable=Y.`;
+        if (srMissingAsset) {
+          verdictTitle = "Verify (No Asset on SR) — Active Contract Found";
+          verdictSummary = `SR has no Asset filled in (often auto-triggers Billable=Y). Active ${bestHours} coverage for ${prodLabel} (expires ${expDate}) — copy a matching Asset # from Step 6 and verify.`;
+        } else {
+          verdictTitle = "Contract Active — Verify Billable=Y Flag";
+          verdictSummary = `Active ${bestHours} coverage for ${prodLabel} (expires ${expDate}), but SR is flagged Billable=Y.`;
+        }
       } else if (base.asset_match_level === "site_agreement_only") {
         verdict = "conditional"; canSupport = "VERIFY";
-        verdictTitle = "Suspected Coverage — Verify Asset / SEID";
-        verdictSummary = `Active site agreement for ${prodLabel} (${bestHours}), no bound asset confirmed.`;
+        verdictTitle = srMissingAsset
+          ? "Verify (No Asset on SR) — Suspected Site Coverage"
+          : "Suspected Coverage — Verify Asset / SEID";
+        verdictSummary = srMissingAsset
+          ? `SR has no Asset filled in. Active site agreement for ${prodLabel} (${bestHours}), no bound asset confirmed.`
+          : `Active site agreement for ${prodLabel} (${bestHours}), no bound asset confirmed.`;
       } else {
         verdict = "covered"; canSupport = "YES";
         verdictTitle = "Covered — Supportable";
@@ -490,7 +493,9 @@
     } else if (anyPending && !missingCaps.length) {
       verdict = "conditional"; canSupport = "VERIFY";
       contractStatus = "Pending (< 30d)";
-      verdictTitle = "Pending Agreement (< 30 Days) — Verify";
+      verdictTitle = srMissingAsset && billableConflict
+        ? "Verify (No Asset on SR) — Pending Agreement (< 30 Days)"
+        : "Pending Agreement (< 30 Days) — Verify";
       verdictSummary = `Pending agreement starts within 30 days for ${prodLabel}.`;
     } else {
       verdict = "not_covered"; canSupport = "NO";
@@ -566,7 +571,7 @@
 
     $("instantRecalcBadge").hidden = false;
     $("queryStatusText").textContent = `Recalculated: ${svcDef.label} / ${modeDef.label}`;
-    renderResult(derived, { fromLocal: true, recordHistory: true });
+    renderResult(derived, { fromLocal: true });
     return true;
   }
 
@@ -636,58 +641,56 @@
     }
   }
 
-  // ---- Session Query History ----
-  function loadHistoryFromSession() {
-    try {
-      state.history = JSON.parse(sessionStorage.getItem(HISTORY_KEY) || "[]");
-    } catch {
-      state.history = [];
-    }
+  // ---- Collapsible Sections & Tabs ----
+  function setStepsExpanded(expanded) {
+    $("stepsCollapseBody").hidden = !expanded;
+    const btn = $("stepsToggleBtn");
+    btn.setAttribute("aria-expanded", expanded ? "true" : "false");
+    const n = (state.lastResult?.check_steps || []).length || 6;
+    $("stepsToggleLabel").textContent = expanded ? "Hide Step Details" : `Show Step Details (${n})`;
   }
 
-  function saveHistoryToSession() {
-    try {
-      sessionStorage.setItem(HISTORY_KEY, JSON.stringify(state.history.slice(0, MAX_HISTORY)));
-    } catch {
-      try {
-        sessionStorage.setItem(HISTORY_KEY, JSON.stringify(state.history.slice(0, 4)));
-      } catch {}
-    }
+  function setMatrixExpanded(expanded) {
+    $("matrixCollapseBody").hidden = !expanded;
+    $("matrixHeader").classList.toggle("expanded", expanded);
+    const btn = $("matrixToggleBtn");
+    btn.setAttribute("aria-expanded", expanded ? "true" : "false");
+    $("matrixToggleLabel").textContent = expanded ? "Hide Matrix" : "Show Matrix";
   }
 
-  function recordHistory(res) {
-    const key = `${res.lookup_type}|${res.sr_number}|${res.selected_product_id}|${res.selected_service_type_id}|${res.selected_delivery_mode}`;
-    const prodShort = (res.selected_product_label || "").split("(")[0].trim().slice(0, 18);
-    const svcShort = (res.selected_service_type_label || "").split("/")[0].trim().slice(0, 14);
-    const modeShort = { remote: "Remote", parts: "Parts", onsite: "On-Site", onsite_and_parts: "On-Site+Parts" }[res.selected_delivery_mode] || res.selected_delivery_mode;
-    const entry = {
-      id: key,
-      label: `${res.sr_number} · ${prodShort} · ${svcShort} (${modeShort})`,
-      verdict: res.verdict,
-      result: res,
-    };
-    state.history = [entry, ...state.history.filter((h) => h.id !== key)].slice(0, MAX_HISTORY);
-    state.activeHistoryId = key;
-    saveHistoryToSession();
-    renderHistoryBar();
+  function setEvidenceExpanded(expanded) {
+    $("evidenceCollapseBody").hidden = !expanded;
+    $("evidenceHeader").classList.toggle("expanded", expanded);
+    const btn = $("evidenceToggleBtn");
+    btn.setAttribute("aria-expanded", expanded ? "true" : "false");
+    $("evidenceToggleLabel").textContent = expanded ? "Hide Links" : "Show Links";
   }
 
-  function renderHistoryBar() {
-    const bar = $("historyBar");
-    if (!state.history.length) {
-      bar.hidden = true;
-      return;
+  function setActiveDetailTab(tabName) {
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === tabName));
+    document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tabName}`));
+  }
+
+  function getRecommendedAssetsForCopy(res) {
+    if (res.lookup_type !== "sr") return [];
+    if ((res.sr?.asset_number || "").trim()) return [];
+    if (Array.isArray(res.recommended_assets) && res.recommended_assets.length) {
+      return res.recommended_assets;
     }
-    bar.hidden = false;
-    $("historyChips").innerHTML = state.history
-      .map(
-        (h) => `
-          <button class="hist-chip ${state.activeHistoryId === h.id ? "active" : ""}" data-hid="${esc(h.id)}" type="button">
-            <span class="hist-dot ${esc(h.verdict)}"></span>
-            <span>${esc(h.label)}</span>
-          </button>`
-      )
-      .join("");
+    const fallback = [];
+    const seen = new Set();
+    for (const a of res.matched_assets || []) {
+      const num = (a.asset_num || "").trim();
+      if (!num || seen.has(num.toLowerCase())) continue;
+      const hasLive = (a.entitlements || []).some((e) =>
+        ["active", "grace_period", "pending_soon"].includes(e.term_state)
+      );
+      if (hasLive) {
+        seen.add(num.toLowerCase());
+        fallback.push({ asset_num: num, product_desc: a.product_desc || a.operational_skill || "", url: a.url || "" });
+      }
+    }
+    return fallback;
   }
 
   // ---- Result Rendering ----
@@ -897,7 +900,7 @@
   }
 
   function renderResult(res, opts = {}) {
-    const { fromLocal = false, recordHistory: shouldRecord = true } = opts;
+    const { fromLocal = false } = opts;
     state.lastResult = res;
     if (!fromLocal) {
       state.baseResult = res;
@@ -938,13 +941,14 @@
     updateDefaultBadges();
     renderSiteCoveredProducts();
 
-    if (shouldRecord) recordHistory(res);
-
     $("resultArea").hidden = false;
 
+    const srMissingAsset = res.lookup_type === "sr" && !(res.sr?.asset_number || "").trim();
     const banner = $("verdictBanner");
     banner.className = `verdict-banner ${res.verdict}`;
-    $("verdictBadge").textContent = VERDICT_BADGE_TEXT[res.verdict] || res.can_support;
+    const baseBadge = VERDICT_BADGE_TEXT[res.verdict] || res.can_support;
+    $("verdictBadge").textContent =
+      res.verdict === "conditional" && srMissingAsset ? `${baseBadge} · NO ASSET` : baseBadge;
     $("verdictTitle").textContent = res.verdict_title;
     $("verdictSummary").textContent = res.verdict_summary;
     const modeLabel =
@@ -974,8 +978,9 @@
       ? `Co-Delivery: Y (${(cd.fulfilled_by_names || []).join(", ") || "See link"})`
       : "Co-Delivery: N";
 
-    // Visual Query Flow Track + 6-Step Trace
+    // Visual Query Flow Track + Collapsible 6-Step Trace
     const steps = res.check_steps || [];
+    const recAssets = getRecommendedAssetsForCopy(res);
     const stepStatusLabel = { pass: "PASS", warn: "CHECK", fail: "MISS", info: "INFO" };
     const stepShortTitles = {
       "1": res.lookup_type === "site" ? "1. Read Site FL" : "1. Read SR",
@@ -989,20 +994,61 @@
     steps.forEach((s, idx) => {
       const stKey = s.status || "info";
       const icon = stKey === "pass" ? "✓" : stKey === "warn" ? "!" : stKey === "fail" ? "✕" : "i";
+      const isStep6WithAssets = String(s.step) === "6" && recAssets.length > 0;
+      let assetCopyHtml = "";
+      if (isStep6WithAssets) {
+        if (recAssets.length === 1) {
+          const a = recAssets[0];
+          const tip = a.product_desc ? `${a.asset_num} · ${a.product_desc}` : a.asset_num;
+          assetCopyHtml = `
+            <div class="flow-asset-box" data-no-jump="1">
+              <span class="flow-asset-num" title="${esc(tip)}">${esc(a.asset_num)}</span>
+              <button class="flow-copy-btn" type="button" data-copy-asset="${esc(a.asset_num)}" title="Copy Asset Number">Copy</button>
+            </div>`;
+        } else {
+          const optsHtml = recAssets
+            .map((a) => {
+              const desc = a.product_desc ? ` · ${a.product_desc.slice(0, 22)}` : "";
+              return `<option value="${esc(a.asset_num)}">${esc(a.asset_num + desc)}</option>`;
+            })
+            .join("");
+          assetCopyHtml = `
+            <div class="flow-asset-box" data-no-jump="1">
+              <select class="flow-asset-select" aria-label="Matched target product assets">${optsHtml}</select>
+              <button class="flow-copy-btn" type="button" data-copy-select="1" title="Copy selected Asset Number">Copy</button>
+            </div>`;
+        }
+      }
       flowHtml.push(`
-        <div class="flow-node ${esc(stKey)}" data-step="${esc(s.step)}" title="Jump to Step ${esc(s.step)}">
+        <div class="flow-node ${esc(stKey)}${isStep6WithAssets ? " has-asset-copy" : ""}" data-step="${esc(s.step)}" title="Click to expand Step ${esc(s.step)} details">
           <div class="flow-node-top">
             <span class="flow-node-badge">${icon}</span>
             <span class="tag ${stKey === "pass" ? "tag-active" : stKey === "warn" ? "tag-grace" : stKey === "fail" ? "tag-expired" : "tag-none"}">${esc(stepStatusLabel[stKey] || "INFO")}</span>
           </div>
           <div class="flow-node-title">${esc(stepShortTitles[s.step] || `Step ${s.step}`)}</div>
-          <div class="flow-node-sub">${esc((s.title || "").replace(/^Final Verdict:\s*/i, "").slice(0, 28))}</div>
+          <div class="flow-node-sub">${esc((s.title || "").replace(/^Final Verdict:\s*/i, ""))}</div>
+          ${assetCopyHtml}
         </div>`);
       if (idx < steps.length - 1) flowHtml.push(`<div class="flow-arrow" aria-hidden="true">&#10140;</div>`);
     });
     $("flowTrack").innerHTML = flowHtml.join("");
+    $("flowTrack").querySelectorAll(".flow-asset-box").forEach((box) => {
+      box.addEventListener("click", (e) => e.stopPropagation());
+    });
+    $("flowTrack").querySelectorAll(".flow-copy-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        let val = btn.dataset.copyAsset || "";
+        if (!val && btn.dataset.copySelect) {
+          const sel = btn.closest(".flow-asset-box")?.querySelector(".flow-asset-select");
+          val = sel ? sel.value : "";
+        }
+        if (val) copyToClipboard(val, btn);
+      });
+    });
     $("flowTrack").querySelectorAll(".flow-node").forEach((node) => {
       node.addEventListener("click", () => {
+        setStepsExpanded(true);
         const target = $("checkStepsList").querySelector(`.step-row[data-step="${node.dataset.step}"]`);
         if (!target) return;
         $("checkStepsList").querySelectorAll(".step-row.highlight").forEach((el) => el.classList.remove("highlight"));
@@ -1040,7 +1086,14 @@
       });
     });
 
-    // Scope Matrix
+    if (!fromLocal) {
+      setStepsExpanded(false);
+    } else {
+      const expanded = !$("stepsCollapseBody").hidden;
+      setStepsExpanded(expanded);
+    }
+
+    // Scope Matrix (collapsed by default on new lookups)
     const matrix = res.scope_matrix || {};
     $("scopeMatrixGrid").innerHTML = Object.values(matrix)
       .map(
@@ -1060,6 +1113,7 @@
           </div>`
       )
       .join("");
+    if (!fromLocal) setMatrixExpanded(false);
 
     // Diagnostics / Risk Alerts Card (only label Billable=Y when SR is actually flagged Billable=Y)
     const diag = res.billable_diagnosis || {};
@@ -1142,10 +1196,16 @@
     renderAgreementsTable();
     renderAssetsTab(res);
     renderValidationTab(res);
+    if (!fromLocal) setActiveDetailTab("assets");
 
-    $("evidenceLinks").innerHTML = (res.evidence_links || [])
-      .map((l) => `<a class="link-chip" href="${esc(l.url)}" target="_blank" rel="noopener">&#8599; ${esc(l.label)}</a>`)
-      .join("");
+    const evLinks = res.evidence_links || [];
+    $("evidenceCount").textContent = String(evLinks.length);
+    $("evidenceLinks").innerHTML = evLinks.length
+      ? evLinks
+          .map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a></li>`)
+          .join("")
+      : `<li class="muted">No Report links available.</li>`;
+    if (!fromLocal) setEvidenceExpanded(false);
   }
 
   // ---- Event Handlers ----
@@ -1187,12 +1247,9 @@
     state.siteCoveredProducts = [];
     state.lastResult = null;
     state.baseResult = null;
-    state.history = [];
-    sessionStorage.removeItem(HISTORY_KEY);
     $("resultArea").hidden = true;
     $("srStrip").hidden = true;
     $("siteProductsBar").hidden = true;
-    $("historyBar").hidden = true;
     showLoginView();
   });
 
@@ -1259,23 +1316,9 @@
 
   $("copySummaryBtn").addEventListener("click", () => copyToClipboard(buildCopyText(), $("copySummaryBtn")));
 
-  $("historyChips").addEventListener("click", (e) => {
-    const chip = e.target.closest(".hist-chip");
-    if (!chip) return;
-    const hit = state.history.find((h) => h.id === chip.dataset.hid);
-    if (!hit) return;
-    state.activeHistoryId = hit.id;
-    renderHistoryBar();
-    renderResult(hit.result, { fromLocal: false, recordHistory: false });
-    $("queryStatusText").textContent = `Loaded from history: ${hit.label}`;
-  });
-
-  $("clearHistoryBtn").addEventListener("click", () => {
-    state.history = [];
-    state.activeHistoryId = null;
-    sessionStorage.removeItem(HISTORY_KEY);
-    renderHistoryBar();
-  });
+  $("stepsToggleBtn").addEventListener("click", () => setStepsExpanded($("stepsCollapseBody").hidden));
+  $("matrixHeader").addEventListener("click", () => setMatrixExpanded($("matrixCollapseBody").hidden));
+  $("evidenceHeader").addEventListener("click", () => setEvidenceExpanded($("evidenceCollapseBody").hidden));
 
   async function handleLoadSr() {
     const srNum = $("srInput").value.trim();
@@ -1412,12 +1455,7 @@
   });
 
   document.querySelectorAll(".tab").forEach((tab) => {
-    tab.addEventListener("click", () => {
-      document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
-      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
-      tab.classList.add("active");
-      $(`tab-${tab.dataset.tab}`).classList.add("active");
-    });
+    tab.addEventListener("click", () => setActiveDetailTab(tab.dataset.tab));
   });
 
   document.querySelectorAll(".filter-bar .chip").forEach((chip) => {

@@ -261,6 +261,62 @@ def _collect_verdict_asset_links(
     return _dedupe_links(links)[:15]
 
 
+def _collect_recommended_assets(
+    inspected_assets: list[AssetSummary],
+    direct_cands: list[AssetSummary],
+    *,
+    ref_date: date,
+    grace_months: int,
+    pending_days: int,
+) -> list[dict[str, str]]:
+    """Collect matching entitled target-product assets (for one-click copy when SR has no Asset)."""
+    out: list[dict[str, str]] = []
+    seen: set[str] = set()
+
+    for a in inspected_assets:
+        anum = (a.asset_num or "").strip()
+        if not anum or anum.lower() in seen:
+            continue
+        best_state = ""
+        best_rank = 0
+        for e in a.entitlements:
+            t = evaluate_term(
+                e.status, e.start_date, e.end_date,
+                reference_date=ref_date, grace_months=grace_months, pending_window_days=pending_days,
+            )
+            rank = STATE_PRIORITY.get(t.state, 0)
+            if t.state in ("active", "grace_period", "pending_soon") and rank > best_rank:
+                best_rank = rank
+                best_state = t.state
+        if best_state:
+            seen.add(anum.lower())
+            out.append({
+                "asset_num": anum,
+                "product_desc": _short_text(a.product_desc or a.operational_skill, 42),
+                "url": a.url or "",
+                "state": best_state,
+            })
+
+    for a in direct_cands:
+        anum = (a.asset_num or "").strip()
+        if not anum or anum.lower() in seen:
+            continue
+        if (a.asset_entitled or "").strip().upper() == "Y":
+            seen.add(anum.lower())
+            out.append({
+                "asset_num": anum,
+                "product_desc": _short_text(a.product_desc or a.operational_skill, 42),
+                "url": a.url or "",
+                "state": "entitled",
+            })
+        if len(out) >= 20:
+            break
+
+    state_rank_map = {"active": 4, "grace_period": 3, "pending_soon": 2, "entitled": 1}
+    out.sort(key=lambda x: (-state_rank_map.get(x.get("state", ""), 0), x.get("asset_num", "")))
+    return out[:20]
+
+
 class ContractCheckOrchestrator:
     def __init__(self, config: AppConfig) -> None:
         self.cfg = config
@@ -451,8 +507,10 @@ class ContractCheckOrchestrator:
                         if ok and body:
                             inspected_assets.append(parse_asset_details(body, aid, aurl))
 
+        sr_missing_asset = not (sr.asset_number or "").strip()
         any_live_inspected = any(asset_has_live_entitlement(a) for a in inspected_assets)
         need_site_asset_search = is_alternate_product or (not any_live_inspected)
+        need_extra_no_asset_scan = sr_missing_asset and (not need_site_asset_search) and len(inspected_assets) < 2
         target_buckets = (
             match_product_buckets(
                 fl_buckets, product_def, fallback_text=f"{sr.operational_skill} {sr.product}",
@@ -461,10 +519,12 @@ class ContractCheckOrchestrator:
             else []
         )
 
-        if need_site_asset_search and target_buckets:
+        direct_cands: list[AssetSummary] = []
+        if (need_site_asset_search or need_extra_no_asset_scan) and target_buckets:
             candidate_assets: list[AssetSummary] = []
+            max_b = 3 if need_site_asset_search else 2
             with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
-                bucket_futs = [ex.submit(tracked_fetch, f"Family {b.product_family}", b.url) for b in target_buckets[:3] if b.url]
+                bucket_futs = [ex.submit(tracked_fetch, f"Family {b.product_family}", b.url) for b in target_buckets[:max_b] if b.url]
                 for fut in concurrent.futures.as_completed(bucket_futs):
                     ok, body = fut.result()
                     if ok and body:
@@ -488,28 +548,37 @@ class ContractCheckOrchestrator:
                 a for a in scored
                 if asset_product_match_score(a, product_def, fallback_keywords=fallback_kws) > 0
             ]
-            top_cands = direct_cands[:max_inspect]
-            allow_probe = not (product_def and product_def.get("specific") and not product_def.get("op_skills"))
-            if not top_cands and allow_probe and scored and target_buckets:
-                # Probe up to 2 entitled candidates in case Product Desc uses an obscure SKU
-                # whose Operational Skill on assetdetails.aspx matches the target product.
-                top_cands = scored[: min(2, max_inspect)]
+            if need_site_asset_search:
+                top_cands = direct_cands[:max_inspect]
+                allow_probe = not (product_def and product_def.get("specific") and not product_def.get("op_skills"))
+                if not top_cands and allow_probe and scored and target_buckets:
+                    # Probe up to 2 entitled candidates in case Product Desc uses an obscure SKU
+                    # whose Operational Skill on assetdetails.aspx matches the target product.
+                    top_cands = scored[: min(2, max_inspect)]
 
-            if top_cands:
-                with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
-                    det_futs = {ex.submit(tracked_fetch, f"Asset {a.asset_num}", a.url): a for a in top_cands}
-                    for fut in concurrent.futures.as_completed(det_futs):
-                        orig = det_futs[fut]
-                        ok, body = fut.result()
-                        if ok and body:
-                            full_a = parse_asset_details(body, orig.asset_num, orig.url)
-                            if not full_a.asset_entitled:
-                                full_a.asset_entitled = orig.asset_entitled
-                            if not full_a.site_entitled:
-                                full_a.site_entitled = orig.site_entitled
-                            if product_def and asset_product_match_score(full_a, product_def) == 0:
-                                continue
-                            inspected_assets.append(full_a)
+                if top_cands:
+                    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
+                        det_futs = {ex.submit(tracked_fetch, f"Asset {a.asset_num}", a.url): a for a in top_cands}
+                        for fut in concurrent.futures.as_completed(det_futs):
+                            orig = det_futs[fut]
+                            ok, body = fut.result()
+                            if ok and body:
+                                full_a = parse_asset_details(body, orig.asset_num, orig.url)
+                                if not full_a.asset_entitled:
+                                    full_a.asset_entitled = orig.asset_entitled
+                                if not full_a.site_entitled:
+                                    full_a.site_entitled = orig.site_entitled
+                                if product_def and asset_product_match_score(full_a, product_def) == 0:
+                                    continue
+                                inspected_assets.append(full_a)
+
+        recommended_assets = _collect_recommended_assets(
+            inspected_assets,
+            direct_cands,
+            ref_date=ref_date,
+            grace_months=grace_months,
+            pending_days=pending_days,
+        )
 
         lifecycle_warnings = evaluate_asset_lifecycle(inspected_assets, reference_date=ref_date)
         site_covered_products = summarize_site_covered_products(site_agreements, fl_buckets, self.cfg, reference_date=ref_date)
@@ -650,13 +719,27 @@ class ContractCheckOrchestrator:
         if all_active:
             if billable_conflict:
                 verdict, can_support = "conditional", "VERIFY"
-                verdict_title = "Contract Active — Verify Billable=Y Flag"
-                verdict_summary = f"Active {best_hours or 'SLA'} coverage for {product_label} (expires {expiration_date or 'N/A'}), but SR is flagged Billable=Y. Check diagnostics below before quoting."
+                if sr_missing_asset:
+                    verdict_title = "Verify (No Asset on SR) — Active Contract Found"
+                    verdict_summary = (
+                        f"SR has no Asset filled in (often auto-triggers Billable=Y). "
+                        f"Active {best_hours or 'SLA'} coverage found for {product_label} (expires {expiration_date or 'N/A'})"
+                        + (" — copy a matching Asset # from Step 6 and verify." if recommended_assets else " — check diagnostics below before quoting.")
+                    )
+                    if recommended_assets:
+                        next_actions.append("Copy a matching Asset # in Step 6 (Final Verdict) and populate the SR Asset field.")
+                else:
+                    verdict_title = "Contract Active — Verify Billable=Y Flag"
+                    verdict_summary = f"Active {best_hours or 'SLA'} coverage for {product_label} (expires {expiration_date or 'N/A'}), but SR is flagged Billable=Y. Check diagnostics below before quoting."
                 next_actions.append("Review Billable=Y root-cause card and 4-Point/Audit Trail; confirm with Entitlement team if needed.")
             elif asset_match_level == "site_agreement_only":
                 verdict, can_support = "conditional", "VERIFY"
-                verdict_title = "Suspected Coverage — Verify Asset / SEID"
-                verdict_summary = f"Active site agreement found for {product_label} ({best_hours}, expires {expiration_date or 'N/A'}), but no bound asset confirmed."
+                if sr_missing_asset:
+                    verdict_title = "Verify (No Asset on SR) — Suspected Site Coverage"
+                    verdict_summary = f"SR has no Asset filled in. Active site agreement found for {product_label} ({best_hours}, expires {expiration_date or 'N/A'}), but no bound asset confirmed."
+                else:
+                    verdict_title = "Suspected Coverage — Verify Asset / SEID"
+                    verdict_summary = f"Active site agreement found for {product_label} ({best_hours}, expires {expiration_date or 'N/A'}), but no bound asset confirmed."
                 next_actions.append("Confirm customer Asset ID / SEID is registered under the active agreement.")
             elif is_alternate_product:
                 verdict, can_support = "covered", "YES"
@@ -671,10 +754,16 @@ class ContractCheckOrchestrator:
             verdict, can_support = "grace_period", "GRACE_PERIOD"
             verdict_title = "Grace Period — Supportable (<= 2 Months Expired)"
             verdict_summary = " ".join(grace_notes) + " Supportable under 2-month grace period; advise renewal."
+            if sr_missing_asset and billable_conflict:
+                verdict_summary += " SR has no Asset filled in (may auto-trigger Billable=Y)."
             next_actions.append("Proceed under grace period and notify customer / CSM to renew.")
         elif any_pending and not missing_caps:
             verdict, can_support = "conditional", "VERIFY"
-            verdict_title = "Pending Agreement (< 30 Days) — Verify"
+            verdict_title = (
+                "Verify (No Asset on SR) — Pending Agreement (< 30 Days)"
+                if (sr_missing_asset and billable_conflict)
+                else "Pending Agreement (< 30 Days) — Verify"
+            )
             verdict_summary = f"Pending agreement starts within 30 days for {product_label}."
             next_actions.append("Verify contract start date / order activation.")
         elif critical_fetch_failed:
@@ -684,7 +773,11 @@ class ContractCheckOrchestrator:
             next_actions.append("Click Check Contract again or open Site Agreements link below.")
         elif four_point.get("duplicate_site_has_coverage"):
             verdict, can_support = "conditional", "VERIFY"
-            verdict_title = "Suspected Coverage on Duplicate Site — Verify"
+            verdict_title = (
+                "Verify (No Asset on SR) — Suspected Duplicate Site Coverage"
+                if (sr_missing_asset and billable_conflict)
+                else "Suspected Coverage on Duplicate Site — Verify"
+            )
             verdict_summary = f"No contract on FL {fl}, but 4-Point (Steps 10/13/19) found active/pending coverage on a duplicate FL."
             next_actions.append("Open Duplicate Site link below or switch to Site FL mode to verify sibling FL.")
         else:
@@ -932,6 +1025,7 @@ class ContractCheckOrchestrator:
             site_covered_products=site_covered_products,
             matched_agreements=[a.to_dict() for a in matched_agreements[:50]],
             matched_assets=[a.to_dict() for a in inspected_assets],
+            recommended_assets=recommended_assets,
             site_agreement_stats=site_stats,
             co_delivery=codel_info.to_dict(),
             four_point=four_point,
@@ -1111,6 +1205,7 @@ class ContractCheckOrchestrator:
         site_covered_products = summarize_site_covered_products(site_agreements, fl_buckets, self.cfg, reference_date=ref_date)
 
         inspected_assets: list[AssetSummary] = []
+        direct_cands: list[AssetSummary] = []
         target_buckets = match_product_buckets(fl_buckets, product_def)
         if target_buckets:
             candidate_assets: list[AssetSummary] = []
@@ -1143,6 +1238,14 @@ class ContractCheckOrchestrator:
                             full_a = parse_asset_details(body, orig.asset_num, orig.url)
                             if asset_product_match_score(full_a, product_def) > 0:
                                 inspected_assets.append(full_a)
+
+        recommended_assets = _collect_recommended_assets(
+            inspected_assets,
+            direct_cands,
+            ref_date=ref_date,
+            grace_months=grace_months,
+            pending_days=pending_days,
+        )
 
         lifecycle_warnings = evaluate_asset_lifecycle(inspected_assets, reference_date=ref_date)
         asset_agree_keys: set[tuple[str, str]] = set()
@@ -1417,6 +1520,7 @@ class ContractCheckOrchestrator:
             site_covered_products=site_covered_products,
             matched_agreements=[a.to_dict() for a in matched_agreements[:50]],
             matched_assets=[a.to_dict() for a in inspected_assets],
+            recommended_assets=recommended_assets,
             site_agreement_stats=site_stats,
             co_delivery=codel_info.to_dict(),
             four_point={},

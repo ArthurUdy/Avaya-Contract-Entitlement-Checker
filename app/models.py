@@ -261,6 +261,7 @@ class ContractCheckResult:
     site_covered_products: list[dict[str, Any]] = field(default_factory=list)
     matched_agreements: list[dict[str, Any]] = field(default_factory=list)
     matched_assets: list[dict[str, Any]] = field(default_factory=list)
+    recommended_assets: list[dict[str, str]] = field(default_factory=list)
     site_agreement_stats: dict[str, int] = field(default_factory=dict)
     co_delivery: dict[str, Any] = field(default_factory=dict)
     four_point: dict[str, Any] = field(default_factory=dict)
