@@ -1,6 +1,7 @@
 """Thread-safe SQLite usage analytics & audit log store (stdlib only)."""
 from __future__ import annotations
 
+from contextlib import closing
 import csv
 import io
 import sqlite3
@@ -38,39 +39,40 @@ class UsageStore:
 
     def _init_db(self) -> None:
         with self._lock:
-            with self._connect() as conn:
-                conn.execute("PRAGMA journal_mode=WAL")
-                conn.execute("PRAGMA synchronous=NORMAL")
-                conn.execute(
-                    """
-                    CREATE TABLE IF NOT EXISTS usage_events (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        timestamp_utc TEXT NOT NULL,
-                        handle TEXT NOT NULL,
-                        display_name TEXT NOT NULL DEFAULT '',
-                        action TEXT NOT NULL,
-                        lookup_type TEXT NOT NULL DEFAULT '',
-                        sr_number TEXT NOT NULL DEFAULT '',
-                        site_fl TEXT NOT NULL DEFAULT '',
-                        account_name TEXT NOT NULL DEFAULT '',
-                        product_id TEXT NOT NULL DEFAULT '',
-                        product_label TEXT NOT NULL DEFAULT '',
-                        service_type TEXT NOT NULL DEFAULT '',
-                        delivery_mode TEXT NOT NULL DEFAULT '',
-                        verdict TEXT NOT NULL DEFAULT '',
-                        billable_flag TEXT NOT NULL DEFAULT '',
-                        duration_ms INTEGER NOT NULL DEFAULT 0,
-                        client_ip TEXT NOT NULL DEFAULT ''
+            with closing(self._connect()) as conn:
+                with conn:
+                    conn.execute("PRAGMA journal_mode=WAL")
+                    conn.execute("PRAGMA synchronous=NORMAL")
+                    conn.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS usage_events (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            timestamp_utc TEXT NOT NULL,
+                            handle TEXT NOT NULL,
+                            display_name TEXT NOT NULL DEFAULT '',
+                            action TEXT NOT NULL,
+                            lookup_type TEXT NOT NULL DEFAULT '',
+                            sr_number TEXT NOT NULL DEFAULT '',
+                            site_fl TEXT NOT NULL DEFAULT '',
+                            account_name TEXT NOT NULL DEFAULT '',
+                            product_id TEXT NOT NULL DEFAULT '',
+                            product_label TEXT NOT NULL DEFAULT '',
+                            service_type TEXT NOT NULL DEFAULT '',
+                            delivery_mode TEXT NOT NULL DEFAULT '',
+                            verdict TEXT NOT NULL DEFAULT '',
+                            billable_flag TEXT NOT NULL DEFAULT '',
+                            duration_ms INTEGER NOT NULL DEFAULT 0,
+                            client_ip TEXT NOT NULL DEFAULT ''
+                        )
+                        """
                     )
-                    """
-                )
-                cols = {r["name"] for r in conn.execute("PRAGMA table_info(usage_events)").fetchall()}
-                if "billable_flag" not in cols:
-                    conn.execute("ALTER TABLE usage_events ADD COLUMN billable_flag TEXT NOT NULL DEFAULT ''")
-                conn.execute("CREATE INDEX IF NOT EXISTS idx_usage_ts ON usage_events(timestamp_utc DESC)")
-                conn.execute("CREATE INDEX IF NOT EXISTS idx_usage_handle ON usage_events(handle)")
-                conn.execute("CREATE INDEX IF NOT EXISTS idx_usage_action ON usage_events(action)")
-                conn.execute("CREATE INDEX IF NOT EXISTS idx_usage_sr ON usage_events(sr_number)")
+                    cols = {r["name"] for r in conn.execute("PRAGMA table_info(usage_events)").fetchall()}
+                    if "billable_flag" not in cols:
+                        conn.execute("ALTER TABLE usage_events ADD COLUMN billable_flag TEXT NOT NULL DEFAULT ''")
+                    conn.execute("CREATE INDEX IF NOT EXISTS idx_usage_ts ON usage_events(timestamp_utc DESC)")
+                    conn.execute("CREATE INDEX IF NOT EXISTS idx_usage_handle ON usage_events(handle)")
+                    conn.execute("CREATE INDEX IF NOT EXISTS idx_usage_action ON usage_events(action)")
+                    conn.execute("CREATE INDEX IF NOT EXISTS idx_usage_sr ON usage_events(sr_number)")
 
     def record_event(
         self,
@@ -101,34 +103,35 @@ class UsageStore:
         if norm_billable not in ("Y", "N"):
             norm_billable = ""
         with self._lock:
-            with self._connect() as conn:
-                conn.execute(
-                    """
-                    INSERT INTO usage_events (
-                        timestamp_utc, handle, display_name, action, lookup_type,
-                        sr_number, site_fl, account_name, product_id, product_label,
-                        service_type, delivery_mode, verdict, billable_flag, duration_ms, client_ip
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        ts,
-                        norm_handle,
-                        (display_name or "").strip(),
-                        (action or "").strip(),
-                        (lookup_type or "").strip(),
-                        (sr_number or "").strip(),
-                        (site_fl or "").strip(),
-                        (account_name or "").strip()[:160],
-                        (product_id or "").strip(),
-                        (product_label or "").strip()[:120],
-                        (service_type or "").strip()[:80],
-                        (delivery_mode or "").strip()[:40],
-                        (verdict or "").strip()[:32],
-                        norm_billable,
-                        max(0, int(duration_ms or 0)),
-                        (client_ip or "").strip()[:64],
-                    ),
-                )
+            with closing(self._connect()) as conn:
+                with conn:
+                    conn.execute(
+                        """
+                        INSERT INTO usage_events (
+                            timestamp_utc, handle, display_name, action, lookup_type,
+                            sr_number, site_fl, account_name, product_id, product_label,
+                            service_type, delivery_mode, verdict, billable_flag, duration_ms, client_ip
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            ts,
+                            norm_handle,
+                            (display_name or "").strip(),
+                            (action or "").strip(),
+                            (lookup_type or "").strip(),
+                            (sr_number or "").strip(),
+                            (site_fl or "").strip(),
+                            (account_name or "").strip()[:160],
+                            (product_id or "").strip(),
+                            (product_label or "").strip()[:120],
+                            (service_type or "").strip()[:80],
+                            (delivery_mode or "").strip()[:40],
+                            (verdict or "").strip()[:32],
+                            norm_billable,
+                            max(0, int(duration_ms or 0)),
+                            (client_ip or "").strip()[:64],
+                        ),
+                    )
 
     def _build_where(
         self,
@@ -199,7 +202,7 @@ class UsageStore:
             days=days, exclude_handles=exclude_handles, checks_only=False,
         )
 
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             summary_row = conn.execute(
                 f"""
                 SELECT
@@ -333,7 +336,7 @@ class UsageStore:
             days=days, handle=handle, search=search, billable=billable,
             exclude_handles=exclude_handles, checks_only=True,
         )
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             rows = conn.execute(
                 f"""
                 SELECT
