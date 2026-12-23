@@ -103,12 +103,16 @@
     $("loginView").hidden = false;
     $("workbenchView").hidden = true;
     $("userBar").hidden = true;
+    const adminBtn = $("adminUsageBtn");
+    if (adminBtn) adminBtn.hidden = true;
   }
 
   function showWorkbenchView(user) {
     $("loginView").hidden = true;
     $("workbenchView").hidden = false;
     $("userBar").hidden = false;
+    const adminBtn = $("adminUsageBtn");
+    if (adminBtn) adminBtn.hidden = !user.is_admin;
     const handle = (user.handle || "").trim();
     const fullName = (user.display_name || "").trim();
     $("userHandleBadge").textContent =

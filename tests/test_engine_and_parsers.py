@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
@@ -754,6 +755,103 @@ class TestOrchestratorScenarios(unittest.TestCase):
             self.assertEqual(got, expected, f"Failed for {prod} / {skill} / {se}")
 
 
+class TestUsageAnalyticsStore(unittest.TestCase):
+    def test_usage_store_records_filters_billable_and_exports_csv(self) -> None:
+        from app.usage_store import UsageStore
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db_path = Path(tmpdir) / "usage.db"
+            store = UsageStore(db_path)
+
+            store.record_event(
+                handle="eng1",
+                display_name="ALICE ENGINEER",
+                action="login",
+                client_ip="10.0.0.10",
+            )
+            store.record_event(
+                handle="eng1",
+                display_name="ALICE ENGINEER",
+                action="check_sr",
+                lookup_type="sr",
+                sr_number="1-10000000001",
+                site_fl="0001234567",
+                account_name="Example Corp",
+                product_id="communication_manager",
+                product_label="Communication Manager",
+                service_type="Break/Fix",
+                delivery_mode="remote",
+                verdict="conditional",
+                billable_flag="Y",
+                duration_ms=4200,
+                client_ip="10.0.0.10",
+            )
+            store.record_event(
+                handle="eng2",
+                display_name="BOB SUPPORT",
+                action="check_sr",
+                lookup_type="sr",
+                sr_number="1-10000000002",
+                site_fl="0009876543",
+                account_name="=EVIL_FORMULA()",
+                product_id="session_manager",
+                product_label="Session Manager",
+                service_type="Break/Fix",
+                delivery_mode="remote",
+                verdict="covered",
+                billable_flag="N",
+                duration_ms=3100,
+                client_ip="10.0.0.11",
+            )
+            store.record_event(
+                handle="eng1",
+                display_name="ALICE ENGINEER",
+                action="check_site",
+                lookup_type="site",
+                site_fl="0001234567",
+                account_name="Example Corp",
+                product_id="gateways",
+                product_label="Gateways",
+                service_type="Parts Replacement",
+                delivery_mode="parts",
+                verdict="grace_period",
+                duration_ms=2800,
+                client_ip="10.0.0.10",
+            )
+
+            dash = store.get_dashboard(days=30, active_sessions=3)
+            self.assertEqual(dash["summary"]["total_checks"], 3)
+            self.assertEqual(dash["summary"]["sr_checks"], 2)
+            self.assertEqual(dash["summary"]["site_checks"], 1)
+            self.assertEqual(dash["summary"]["unique_users"], 2)
+            self.assertEqual(dash["summary"]["unique_srs"], 2)
+            self.assertEqual(dash["summary"]["billable_y"], 1)
+            self.assertEqual(dash["summary"]["billable_n"], 1)
+            self.assertEqual(dash["summary"]["active_sessions"], 3)
+
+            # By-user ordering: ENG1 (2 checks) before ENG2 (1 check)
+            self.assertEqual(dash["by_user"][0]["handle"], "ENG1")
+            self.assertEqual(dash["by_user"][0]["check_count"], 2)
+            self.assertEqual(dash["by_user"][0]["login_count"], 1)
+
+            # Filter by billable=Y returns only SR 1-10000000001
+            only_y = store.get_dashboard(days=30, billable="Y")
+            self.assertEqual(only_y["summary"]["total_checks"], 1)
+            self.assertEqual(only_y["recent_checks"][0]["sr_number"], "1-10000000001")
+            self.assertEqual(only_y["recent_checks"][0]["billable_flag"], "Y")
+
+            # Filter by billable=N returns only SR 1-10000000002
+            only_n = store.get_dashboard(days=30, billable="N")
+            self.assertEqual(only_n["summary"]["total_checks"], 1)
+            self.assertEqual(only_n["recent_checks"][0]["sr_number"], "1-10000000002")
+            self.assertEqual(only_n["recent_checks"][0]["billable_flag"], "N")
+
+            # CSV export includes Billable Flag column and neutralizes leading '='
+            csv_text = store.export_csv(days=30)
+            self.assertIn("Billable Flag", csv_text.splitlines()[0])
+            self.assertIn("'=EVIL_FORMULA()", csv_text)
+
+
 class TestEnglishOnlyUIAndRuntime(unittest.TestCase):
     def test_zero_chinese_characters_in_app_and_config(self) -> None:
         root = Path(__file__).resolve().parent.parent
@@ -767,6 +865,7 @@ class TestEnglishOnlyUIAndRuntime(unittest.TestCase):
             *sorted((root / "app" / "parsers").glob("*.py")),
             root / "app" / "models.py",
             root / "app" / "main.py",
+            root / "app" / "usage_store.py",
             root / "app" / "config_loader.py",
         ]
         offenders: list[str] = []

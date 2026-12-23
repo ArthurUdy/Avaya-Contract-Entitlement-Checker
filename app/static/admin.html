@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Usage Stats · Avaya Contract &amp; Entitlement Checker</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="topbar-left">
+          <div class="avaya-brand" aria-label="Avaya">
+            <span class="avaya-wordmark">AVAYA</span>
+            <span class="brand-divider"></span>
+            <div class="brand-meta">
+              <div class="brand-title">Support · Contract &amp; Entitlement Checker</div>
+            </div>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <a class="btn btn-outline btn-sm" href="/">&#8592; Back to Checker</a>
+          <span class="user-pill" id="adminUserBadge">Admin</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="hero-strip">
+      <div class="hero-inner">
+        <div class="hero-title">Usage Analytics &amp; Audit Log</div>
+      </div>
+    </div>
+
+    <main class="container">
+      <div class="alert alert-danger" id="adminError" hidden></div>
+
+      <!-- Filter Bar -->
+      <section class="card admin-filter-card">
+        <div class="admin-filter-row">
+          <div class="segmented" role="tablist" aria-label="Time window">
+            <button class="seg-btn" data-days="1" type="button">24h</button>
+            <button class="seg-btn" data-days="7" type="button">7 Days</button>
+            <button class="seg-btn active" data-days="30" type="button">30 Days</button>
+            <button class="seg-btn" data-days="0" type="button">All Time</button>
+          </div>
+
+          <div class="admin-filter-controls">
+            <select id="userFilterSelect" class="admin-select" aria-label="Filter by user">
+              <option value="">All Users</option>
+            </select>
+            <select id="billableFilterSelect" class="admin-select" aria-label="Filter by Billable flag">
+              <option value="">Billable: All</option>
+              <option value="Y">Billable: Y Only</option>
+              <option value="N">Billable: N Only</option>
+            </select>
+            <input id="searchInput" class="admin-search" type="text" placeholder="Search SR #, FL, Account, Product..." />
+            <button class="btn btn-secondary btn-sm" id="applyFilterBtn" type="button">Apply</button>
+            <button class="btn btn-outline btn-sm" id="refreshBtn" type="button">Refresh</button>
+            <a class="btn btn-primary btn-sm" id="exportCsvLink" href="/api/admin/usage/export.csv?days=30">Export CSV</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- KPI Summary Cards -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Total Checks</div>
+          <div class="kpi-value" id="kpiTotalChecks">—</div>
+          <div class="kpi-sub" id="kpiChecksSplit"></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Unique Users</div>
+          <div class="kpi-value" id="kpiUniqueUsers">—</div>
+          <div class="kpi-sub" id="kpiActiveSessions"></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Unique SRs &amp; Billable Split</div>
+          <div class="kpi-value" id="kpiUniqueSrs">—</div>
+          <div class="kpi-sub" id="kpiBillableSplit"></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Verdict Breakdown</div>
+          <div class="kpi-value" id="kpiVerdictTop">—</div>
+          <div class="kpi-sub" id="kpiVerdictSub"></div>
+        </div>
+      </div>
+
+      <!-- Daily Activity Trend -->
+      <section class="card" id="dailyTrendCard" hidden>
+        <div class="section-head">
+          <h3>Daily Check Activity (UTC Date)</h3>
+          <span class="muted" id="dailyTrendMeta"></span>
+        </div>
+        <div class="trend-bars" id="dailyTrendBars"></div>
+      </section>
+
+      <!-- Usage by User -->
+      <section class="card">
+        <div class="section-head">
+          <h3>Usage by Engineer (<span id="userCountBadge">0</span>)</h3>
+          <span class="muted">Click any engineer to filter the detailed SR history below.</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Engineer</th>
+                <th>Handle</th>
+                <th>Total Checks</th>
+                <th>SR Checks</th>
+                <th>Site FL Checks</th>
+                <th>Unique SRs</th>
+                <th>Logins</th>
+                <th>Last Activity (Local)</th>
+              </tr>
+            </thead>
+            <tbody id="byUserTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Detailed Query Audit Log -->
+      <section class="card">
+        <div class="section-head">
+          <div class="section-head-left">
+            <h3>Detailed Query Log (<span id="logCountBadge">0</span>)</h3>
+            <span class="muted" id="logWindowNote"></span>
+          </div>
+          <div class="admin-pager">
+            <button class="btn btn-outline btn-sm" id="prevPageBtn" type="button" disabled>&#8592; Prev</button>
+            <span class="muted" id="pageStatusText">Page 1</span>
+            <button class="btn btn-outline btn-sm" id="nextPageBtn" type="button" disabled>Next &#8594;</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Time (Local)</th>
+                <th>Engineer</th>
+                <th>Type</th>
+                <th>SR / Site FL</th>
+                <th>Billable</th>
+                <th>Account</th>
+                <th>Target Product</th>
+                <th>Service / Mode</th>
+                <th>Verdict</th>
+                <th>Latency</th>
+              </tr>
+            </thead>
+            <tbody id="logsTbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>AVAYA Internal Support · Contract &amp; Entitlement Checker</span>
+        <span>Admin Usage Analytics · Read-Only Audit</span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="/static/admin.js"></script>
+</body>
+</html>

@@ -12,6 +12,9 @@ if [[ ! -f "./certs/server.crt" || ! -f "./certs/server.key" ]]; then
   ./scripts/gen-cert.sh ./certs "${HOST_IP}"
 fi
 
+mkdir -p ./data
+chown "${APP_UID:-1000}:${APP_GID:-1000}" ./data 2>/dev/null || chmod 775 ./data || true
+
 echo "==> Building and starting avaya-contract-checker Docker container..."
 docker compose up -d --build --wait
 

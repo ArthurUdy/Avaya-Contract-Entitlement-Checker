@@ -5,13 +5,15 @@ import threading
 import time
 from typing import Any
 
-from fastapi import APIRouter, Cookie, HTTPException, Request, Response
+from fastapi import APIRouter, Cookie, HTTPException, Query, Request, Response
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
 from app.auth.ntlm_client import ReportAuthError, ReportClient, ReportFetchError
 from app.auth.session_store import SessionStore, UserSession
 from app.config_loader import AppConfig
 from app.engine.orchestrator import ContractCheckOrchestrator
+from app.usage_store import UsageStore
 
 SESSION_COOKIE_NAME = "avaya_cc_sid"
 
@@ -73,15 +75,35 @@ def build_router(
     orchestrator: ContractCheckOrchestrator,
     *,
     secure_cookie: bool = True,
+    usage_store: UsageStore | None = None,
+    admin_handles: set[str] | None = None,
 ) -> APIRouter:
     router = APIRouter()
     limiter = _LoginRateLimiter()
+    admins = {h.strip().upper() for h in (admin_handles or set()) if h.strip()}
+
+    def is_admin(handle: str | None) -> bool:
+        return bool(handle and handle.strip().upper() in admins)
 
     def require_session(sid: str | None) -> UserSession:
         sess = sessions.get(sid)
         if sess is None:
             raise HTTPException(status_code=401, detail="Session expired. Please sign in again.")
         return sess
+
+    def require_admin(sid: str | None) -> UserSession:
+        sess = require_session(sid)
+        if not is_admin(sess.handle):
+            raise HTTPException(status_code=403, detail="Admin access required.")
+        return sess
+
+    def safe_record(**kwargs: Any) -> None:
+        if usage_store is None:
+            return
+        try:
+            usage_store.record_event(**kwargs)
+        except Exception:
+            pass
 
     @router.get("/health")
     def health() -> dict[str, Any]:
@@ -102,6 +124,7 @@ def build_router(
             "authenticated": True,
             "handle": sess.handle,
             "display_name": sess.display_name,
+            "is_admin": is_admin(sess.handle),
         }
 
     @router.post("/api/login")
@@ -131,6 +154,12 @@ def build_router(
 
         limiter.clear(rate_key)
         sess = sessions.create(info["handle"], info["display_name"], client)
+        safe_record(
+            handle=sess.handle,
+            display_name=sess.display_name,
+            action="login",
+            client_ip=client_ip,
+        )
         response.set_cookie(
             key=SESSION_COOKIE_NAME,
             value=sess.token,
@@ -143,6 +172,7 @@ def build_router(
             "authenticated": True,
             "handle": sess.handle,
             "display_name": sess.display_name,
+            "is_admin": is_admin(sess.handle),
         }
 
     @router.post("/api/logout")
@@ -202,6 +232,7 @@ def build_router(
     @router.post("/api/check")
     def check_contract(
         payload: ContractCheckRequest,
+        request: Request,
         avaya_cc_sid: str | None = Cookie(default=None),
     ) -> dict[str, Any]:
         sess = require_session(avaya_cc_sid)
@@ -212,6 +243,8 @@ def build_router(
         if payload.delivery_mode and payload.delivery_mode not in config.delivery_modes_by_id:
             raise HTTPException(status_code=400, detail=f"Invalid delivery mode option: {payload.delivery_mode}")
 
+        t0 = time.monotonic()
+        client_ip = request.client.host if request.client else ""
         try:
             result = orchestrator.check_contract(
                 sess.client,
@@ -219,6 +252,24 @@ def build_router(
                 product_id=payload.product_id,
                 service_type_id=payload.service_type_id,
                 delivery_mode=payload.delivery_mode,
+            )
+            dur_ms = int((time.monotonic() - t0) * 1000)
+            safe_record(
+                handle=sess.handle,
+                display_name=sess.display_name,
+                action="check_sr",
+                lookup_type="sr",
+                sr_number=result.sr_number,
+                site_fl=result.site_fl,
+                account_name=(result.sr or {}).get("account_name", ""),
+                product_id=result.selected_product_id,
+                product_label=result.selected_product_label,
+                service_type=result.selected_service_type_label,
+                delivery_mode=result.selected_delivery_mode,
+                verdict=result.verdict,
+                billable_flag=((result.sr or {}).get("billable") or "N").strip().upper(),
+                duration_ms=dur_ms,
+                client_ip=client_ip,
             )
             return result.to_dict()
         except ValueError as exc:
@@ -245,6 +296,7 @@ def build_router(
     @router.post("/api/check-site")
     def check_site(
         payload: SiteCheckRequest,
+        request: Request,
         avaya_cc_sid: str | None = Cookie(default=None),
     ) -> dict[str, Any]:
         sess = require_session(avaya_cc_sid)
@@ -254,6 +306,8 @@ def build_router(
             raise HTTPException(status_code=400, detail=f"Invalid service type option: {payload.service_type_id}")
         if payload.delivery_mode and payload.delivery_mode not in config.delivery_modes_by_id:
             raise HTTPException(status_code=400, detail=f"Invalid delivery mode option: {payload.delivery_mode}")
+        t0 = time.monotonic()
+        client_ip = request.client.host if request.client else ""
         try:
             result = orchestrator.check_site(
                 sess.client,
@@ -261,6 +315,24 @@ def build_router(
                 product_id=payload.product_id,
                 service_type_id=payload.service_type_id,
                 delivery_mode=payload.delivery_mode,
+            )
+            dur_ms = int((time.monotonic() - t0) * 1000)
+            safe_record(
+                handle=sess.handle,
+                display_name=sess.display_name,
+                action="check_site",
+                lookup_type="site",
+                sr_number="",
+                site_fl=result.site_fl,
+                account_name=(result.sr or {}).get("account_name", ""),
+                product_id=result.selected_product_id,
+                product_label=result.selected_product_label,
+                service_type=result.selected_service_type_label,
+                delivery_mode=result.selected_delivery_mode,
+                verdict=result.verdict,
+                billable_flag=((result.sr or {}).get("billable") or "N").strip().upper(),
+                duration_ms=dur_ms,
+                client_ip=client_ip,
             )
             return result.to_dict()
         except ValueError as exc:
@@ -270,5 +342,46 @@ def build_router(
             raise HTTPException(status_code=401, detail="report.avaya.com session expired. Sign in again.") from exc
         except ReportFetchError as exc:
             raise HTTPException(status_code=502, detail=f"report.avaya.com request failed: {exc}") from exc
+
+    @router.get("/api/admin/usage")
+    def admin_usage(
+        days: int = Query(default=30, ge=0, le=3650),
+        handle: str = Query(default="", max_length=64),
+        search: str = Query(default="", max_length=128),
+        billable: str = Query(default="", max_length=8),
+        limit: int = Query(default=200, ge=1, le=1000),
+        offset: int = Query(default=0, ge=0),
+        avaya_cc_sid: str | None = Cookie(default=None),
+    ) -> dict[str, Any]:
+        require_admin(avaya_cc_sid)
+        if usage_store is None:
+            raise HTTPException(status_code=503, detail="Usage analytics store is not enabled.")
+        return usage_store.get_dashboard(
+            days=days,
+            handle=handle,
+            search=search,
+            billable=billable,
+            limit=limit,
+            offset=offset,
+            active_sessions=sessions.active_count(),
+        )
+
+    @router.get("/api/admin/usage/export.csv")
+    def admin_usage_export(
+        days: int = Query(default=30, ge=0, le=3650),
+        handle: str = Query(default="", max_length=64),
+        search: str = Query(default="", max_length=128),
+        billable: str = Query(default="", max_length=8),
+        avaya_cc_sid: str | None = Cookie(default=None),
+    ) -> Response:
+        require_admin(avaya_cc_sid)
+        if usage_store is None:
+            raise HTTPException(status_code=503, detail="Usage analytics store is not enabled.")
+        csv_body = usage_store.export_csv(days=days, handle=handle, search=search, billable=billable)
+        return PlainTextResponse(
+            content=csv_body,
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="avaya-contract-checker-usage.csv"'},
+        )
 
     return router

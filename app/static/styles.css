@@ -29,6 +29,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 body {
   margin: 0;
@@ -650,3 +651,54 @@ a.btn { text-decoration: none; }
   font-size: 13px; color: #344054;
 }
 .help-verdict-row .tag { min-width: 108px; text-align: center; }
+
+/* Admin Usage Analytics Dashboard */
+.tag-billable-y {
+  background: #fde6e4; color: #9f1b12; border: 1px solid #f3b5b0;
+  font-weight: 800; letter-spacing: 0.2px;
+}
+.tag-billable-n {
+  background: #e9f7ef; color: #145a32; border: 1px solid #b5e4c9;
+  font-weight: 700;
+}
+.admin-filter-card { padding: 14px 18px; }
+.admin-filter-row {
+  display: flex; justify-content: space-between; align-items: center;
+  flex-wrap: wrap; gap: 12px;
+}
+.admin-filter-controls {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex: 1; justify-content: flex-end;
+}
+.admin-select, .admin-search {
+  padding: 6px 10px; border: 1px solid var(--border-strong); border-radius: 7px;
+  font-size: 13px; background: #fff; color: var(--text);
+}
+.admin-search { min-width: 220px; }
+.admin-select:focus, .admin-search:focus {
+  outline: none; border-color: var(--avaya-red);
+  box-shadow: 0 0 0 3px rgba(218, 41, 28, 0.12);
+}
+.admin-pager { display: inline-flex; align-items: center; gap: 8px; }
+.clickable-row { cursor: pointer; }
+.clickable-row:hover { background: var(--avaya-red-soft) !important; }
+.selected-row { background: #fde6e4 !important; }
+
+.trend-bars {
+  display: flex; align-items: flex-end; gap: 6px;
+  overflow-x: auto; padding: 8px 2px 4px; min-height: 112px;
+}
+.trend-col {
+  flex: 1 0 32px; max-width: 48px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.trend-val { font-size: 11px; font-weight: 700; color: var(--charcoal); }
+.trend-bar-wrap {
+  width: 100%; height: 68px; display: flex; align-items: flex-end; justify-content: center;
+  background: #f2f4f7; border-radius: 5px; padding: 2px;
+}
+.trend-bar {
+  width: 100%; border-radius: 4px;
+  background: linear-gradient(180deg, var(--avaya-red) 0%, #b81b11 100%);
+  min-height: 4px;
+}
+.trend-day { font-size: 10.5px; color: var(--muted); white-space: nowrap; }

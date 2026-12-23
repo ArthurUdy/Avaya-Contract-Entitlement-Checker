@@ -32,6 +32,9 @@ Built for Avaya technical support teams to replace slow, error-prone manual look
   - **Assets & Entitlements** tab placed leftmost and open by default (before **Agreements** and **4-Point & Audit Trail**).
   - **Service Coverage Matrix** and compact small-font **Report Evidence Links** list both start collapsed and expand on demand.
   - Includes one-click **Copy Summary (GCT)**, live loading spinner with elapsed timer, and a built-in **`/help`** user guide.
+- **Admin-Only Usage Analytics (`/admin`)**:
+  - Restricted strictly to configured Global Handles (`CONTRACT_CHECKER_ADMIN_HANDLES` in `.env`, hidden from non-admins in UI and enforced with HTTP `403` on backend).
+  - Tracks per-engineer check counts, unique SRs, timestamps, SR **`Billable=Y` / `N`** badges, verdicts, daily activity trends, filtering, and one-click CSV export (stored persistently in `./data/usage.db` via SQLite WAL without storing passwords).
 
 ---
 
@@ -44,8 +47,9 @@ avaya-contract-checker/
 │   ├── service_types.json          # 12 Service Types & 4 Delivery Modes
 │   └── policy.json                 # Grace Period, Pending window & Agreement capability rules
 ├── app/
-│   ├── main.py                     # FastAPI app, security headers, static UI & /help route
+│   ├── main.py                     # FastAPI app, security headers, static UI, /help & /admin routes
 │   ├── models.py                   # Typed dataclasses for SR, Agreements, Assets & Check Result
+│   ├── usage_store.py              # Thread-safe SQLite usage analytics & CSV export store
 │   ├── config_loader.py            # Startup JSON loader
 │   ├── api/routes.py               # Auth, catalog, SR/Site load & contract check endpoints
 │   ├── auth/
@@ -67,6 +71,8 @@ avaya-contract-checker/
 │   └── static/                     # Zero-dependency vanilla HTML/CSS/JS frontend
 │       ├── index.html
 │       ├── app.js
+│       ├── admin.html              # Admin-only /admin usage analytics dashboard
+│       ├── admin.js
 │       ├── styles.css
 │       ├── help.html               # Built-in /help user guide
 │       └── favicon.svg
@@ -74,7 +80,8 @@ avaya-contract-checker/
 │   ├── gen-cert.sh                 # Self-signed SAN TLS cert generator for intranet IP HTTPS
 │   └── deploy-docker.sh            # One-command build, start & health verification
 ├── tests/
-│   └── test_engine_and_parsers.py  # 22 unit & regression tests
+│   └── test_engine_and_parsers.py  # Unit & regression test suite
+├── .env.example                    # Admin handle configuration template (copy to .env)
 ├── Dockerfile
 └── compose.yaml
 ```
@@ -96,7 +103,16 @@ avaya-contract-checker/
 
 *(If omitted, `gen-cert.sh` automatically detects the primary host IP.)*
 
-### 2. Build and Start the Service
+### 2. Configure Admin Usage Analytics (Optional)
+
+To grant specific Global Handles access to the `/admin` Usage Analytics dashboard (and reveal the **Usage Stats** header button only for them), create a local `.env` file (gitignored):
+
+```bash
+cp .env.example .env
+# Edit .env and set CONTRACT_CHECKER_ADMIN_HANDLES=<handle1>,<handle2>
+```
+
+### 3. Build and Start the Service
 
 ```bash
 sudo ./scripts/deploy-docker.sh
@@ -145,6 +161,6 @@ The test suite verifies exact calendar-month grace periods, Siebel expiration ed
 ## Security & Operational Properties
 
 - **Strictly Read-Only**: Only HTTPS `GET` requests to allowlisted paths under `https://report.avaya.com` (`/siebelreports/`, `/details/`) are permitted. Never modifies SRs, billing flags, overrides, or work logs.
-- **No Persistent Credentials or Data**: User passwords exist only in RAM per active session and are immediately cleared on logout or 30-minute idle timeout. No database, no access logs (`--no-access-log`), zero disk growth.
+- **No Persistent Credentials**: User passwords exist only in RAM per active session and are immediately cleared on logout or 30-minute idle timeout. Usage analytics (`./data/usage.db`, gitignored) records only non-secret audit metadata (handle, timestamp, SR/FL, product, Billable flag, verdict, latency) — never passwords or session tokens.
 - **Concurrency & Reliability**: Supports 30+ concurrent engineers using independent personal sessions (`--limit-concurrency 128`, up to 200 active sessions, ~75 MB idle RSS). Per-endpoint locking and automatic backoff retry protect against `report.avaya.com` ASP.NET per-user report session locks.
 - **Disclaimer**: Output reflects system entitlement records on `report.avaya.com` and does not replace reviewing signed legal agreements when contractual disputes arise.

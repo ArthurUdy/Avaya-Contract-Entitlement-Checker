@@ -31,13 +31,16 @@ services:
       - --no-proxy-headers
       - --no-access-log
       - --limit-concurrency
-      - "32"
+      - "128"
     volumes:
       - ./certs:/certs:ro
       - ./config:/app/config:ro
+      - ./data:/data:rw
       - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
     environment:
       CONTRACT_CHECKER_CONFIG_DIR: /app/config
+      CONTRACT_CHECKER_USAGE_DB: /data/usage.db
+      CONTRACT_CHECKER_ADMIN_HANDLES: "${CONTRACT_CHECKER_ADMIN_HANDLES:-}"
       CURL_CA_BUNDLE: /etc/ssl/certs/ca-certificates.crt
       SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
     healthcheck:

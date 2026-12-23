@@ -7,4 +7,5 @@ venv/
 .env
 *.log
 certs/
+data/
 .DS_Store
