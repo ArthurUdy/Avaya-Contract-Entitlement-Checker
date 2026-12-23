@@ -531,7 +531,25 @@ class TestOrchestratorScenarios(unittest.TestCase):
           <tr><th>Asset Num</th><th>Product</th><th>Product ID</th><th>SE Code</th><th>SE ID</th><th>Asset Entitled</th><th>Site Entitled</th></tr>
           <tr><td><a href="assetdetails.aspx?asset=1-SM-201">1-SM-201</a></td><td>AVAYA AURA SESSION MANAGER R10</td><td>100</td><td>SM</td><td></td><td>Y</td><td>Y</td></tr>
           <tr><td><a href="assetdetails.aspx?asset=1-SM-202">1-SM-202</a></td><td>AVAYA AURA SESSION MANAGER R10</td><td>100</td><td>SM</td><td></td><td>Y</td><td>Y</td></tr>
+          <tr><td><a href="assetdetails.aspx?asset=1-CM-999">1-CM-999</a></td><td>DL360G7 SERVER CM SIMPLEX/DUPLEX</td><td>101</td><td>VCM</td><td></td><td>Y</td><td>Y</td></tr>
           <tr><td><a href="assetdetails.aspx?asset=1-SM-203">1-SM-203</a></td><td>AVAYA AURA SESSION MANAGER R10</td><td>100</td><td>SM</td><td></td><td>N</td><td>N</td></tr>
+        </table>
+        """
+        fp_html = """
+        <table>
+          <tr><th>Step</th><th>Validation Description</th><th>Y/N</th><th>Recommendation/Report Explanation</th></tr>
+          <tr><td>0</td><td>SR Is Entitled?</td><td>N</td><td>Not entitled</td></tr>
+          <tr><td>2</td><td>Active Agreement found for asset?</td><td>Y</td><td><a href="assetdetails.aspx?asset=1-CM-888">Y</a></td></tr>
+        </table>
+        """
+        cm_other_html = """
+        <table id="tDetails">
+          <tr><td>Asset Number</td><td>1-CM-888</td><td>Product Desc</td><td>AVAYA AURA COMMUNICATION MANAGER R10</td></tr>
+          <tr><td>Operational Skill</td><td>Communication Manager</td><td>SE Code</td><td>VCM</td></tr>
+        </table>
+        <table id="tEntitlements">
+          <tr><th>Entlmnt Name</th><th>Agrmnt Name</th><th>Start Date</th><th>End Date</th><th>Status</th><th>Service Hrs</th><th>Type</th><th>Metrics</th></tr>
+          <tr><td>Fault Management</td><td>SA PREFERRED+UA</td><td>1/1/2026 12:00:00 AM</td><td>12/31/2027 11:59:59 PM</td><td>Active</td><td>24x7</td><td>Remote Support</td><td>N</td></tr>
         </table>
         """
         asset_html_tpl = """
@@ -556,10 +574,14 @@ class TestOrchestratorScenarios(unittest.TestCase):
         def fake_get(url: str, **kwargs):
             if "casedetails.aspx" in url:
                 return FetchResponse(url, url, 200, sr_html)
+            if "fourpointentitlementvalidation.aspx" in url:
+                return FetchResponse(url, url, 200, fp_html)
             if "flassets.aspx" in url:
                 return FetchResponse(url, url, 200, flassets_html)
             if "flproductassets.aspx" in url:
                 return FetchResponse(url, url, 200, flprod_html)
+            if "asset=1-CM-888" in url:
+                return FetchResponse(url, url, 200, cm_other_html)
             if "asset=1-SM-201" in url:
                 return FetchResponse(url, url, 200, asset_html_tpl.format(aid="1-SM-201"))
             if "asset=1-SM-202" in url:
@@ -574,6 +596,7 @@ class TestOrchestratorScenarios(unittest.TestCase):
         self.assertEqual(res.can_support, "VERIFY")
         self.assertIn("No Asset on SR", res.verdict_title)
         self.assertIn("no Asset", res.verdict_summary)
+        # MUST include ONLY Session Manager entitled assets — NEVER CM 1-CM-888 (from 4-Point) or 1-CM-999 (same bucket)
         rec_nums = [a["asset_num"] for a in res.recommended_assets]
         self.assertEqual(rec_nums, ["1-SM-201", "1-SM-202"])
         self.assertTrue(any("No Asset on SR" in c["title"] for c in res.billable_diagnosis["causes"]))

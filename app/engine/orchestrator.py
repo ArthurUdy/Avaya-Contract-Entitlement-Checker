@@ -265,17 +265,22 @@ def _collect_recommended_assets(
     inspected_assets: list[AssetSummary],
     direct_cands: list[AssetSummary],
     *,
+    product_def: dict[str, Any] | None,
+    fallback_keywords: list[str] | None = None,
     ref_date: date,
     grace_months: int,
     pending_days: int,
 ) -> list[dict[str, str]]:
-    """Collect matching entitled target-product assets (for one-click copy when SR has no Asset)."""
+    """Collect ONLY matching entitled target-product assets (never unrelated products)."""
     out: list[dict[str, str]] = []
     seen: set[str] = set()
 
+    def matches_target(a: AssetSummary) -> bool:
+        return asset_product_match_score(a, product_def, fallback_keywords=fallback_keywords) > 0
+
     for a in inspected_assets:
         anum = (a.asset_num or "").strip()
-        if not anum or anum.lower() in seen:
+        if not anum or anum.lower() in seen or not matches_target(a):
             continue
         best_state = ""
         best_rank = 0
@@ -299,7 +304,7 @@ def _collect_recommended_assets(
 
     for a in direct_cands:
         anum = (a.asset_num or "").strip()
-        if not anum or anum.lower() in seen:
+        if not anum or anum.lower() in seen or not matches_target(a):
             continue
         if (a.asset_entitled or "").strip().upper() == "Y":
             seen.add(anum.lower())
@@ -505,7 +510,10 @@ class ContractCheckOrchestrator:
                         aid, aurl = alt_futs[fut]
                         ok, body = fut.result()
                         if ok and body:
-                            inspected_assets.append(parse_asset_details(body, aid, aurl))
+                            alt_a = parse_asset_details(body, aid, aurl)
+                            if product_def and asset_product_match_score(alt_a, product_def) == 0:
+                                continue
+                            inspected_assets.append(alt_a)
 
         sr_missing_asset = not (sr.asset_number or "").strip()
         any_live_inspected = any(asset_has_live_entitlement(a) for a in inspected_assets)
@@ -572,9 +580,12 @@ class ContractCheckOrchestrator:
                                     continue
                                 inspected_assets.append(full_a)
 
+        fallback_kws_all = [t for t in (sr.operational_skill, sr.se_code, sr.product) if t]
         recommended_assets = _collect_recommended_assets(
             inspected_assets,
             direct_cands,
+            product_def=product_def,
+            fallback_keywords=fallback_kws_all,
             ref_date=ref_date,
             grace_months=grace_months,
             pending_days=pending_days,
@@ -1242,6 +1253,7 @@ class ContractCheckOrchestrator:
         recommended_assets = _collect_recommended_assets(
             inspected_assets,
             direct_cands,
+            product_def=product_def,
             ref_date=ref_date,
             grace_months=grace_months,
             pending_days=pending_days,

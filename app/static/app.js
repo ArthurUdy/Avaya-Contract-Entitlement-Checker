@@ -678,23 +678,10 @@
   function getRecommendedAssetsForCopy(res) {
     if (res.lookup_type !== "sr") return [];
     if ((res.sr?.asset_number || "").trim()) return [];
-    if (Array.isArray(res.recommended_assets) && res.recommended_assets.length) {
+    if (Array.isArray(res.recommended_assets)) {
       return res.recommended_assets;
     }
-    const fallback = [];
-    const seen = new Set();
-    for (const a of res.matched_assets || []) {
-      const num = (a.asset_num || "").trim();
-      if (!num || seen.has(num.toLowerCase())) continue;
-      const hasLive = (a.entitlements || []).some((e) =>
-        ["active", "grace_period", "pending_soon"].includes(e.term_state)
-      );
-      if (hasLive) {
-        seen.add(num.toLowerCase());
-        fallback.push({ asset_num: num, product_desc: a.product_desc || a.operational_skill || "", url: a.url || "" });
-      }
-    }
-    return fallback;
+    return [];
   }
 
   // ---- Result Rendering ----
